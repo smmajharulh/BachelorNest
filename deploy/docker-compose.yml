@@ -1,0 +1,139 @@
+# BachelorNest production stack — any Linux server with Docker.
+#
+#   cd deploy
+#   cp .env.example .env        # then fill it in
+#   docker compose build
+#   docker compose up -d db
+#   docker compose run --rm migrate     # create tables + seed areas/amenities/landmarks
+#   docker compose up -d
+#
+# Caddy serves https://$DOMAIN with an automatic Let's Encrypt certificate:
+#   /api/*, /uploads/*  → api
+#   everything else     → web
+
+name: bachelornest
+
+services:
+  db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: bachelornest
+      MARIADB_USER: bachelornest
+      MARIADB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in deploy/.env}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in deploy/.env}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+      target: runtime
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: &api-env
+      NODE_ENV: production
+      PORT: 4000
+      CLIENT_URL: https://${DOMAIN}
+      PUBLIC_API_URL: https://${DOMAIN}
+      DATABASE_URL: mysql://bachelornest:${DB_PASSWORD}@db:3306/bachelornest
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?generate JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?generate JWT_REFRESH_SECRET}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?generate INTERNAL_API_KEY}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
+      OTP_LOGIN_ENABLED: ${OTP_LOGIN_ENABLED:-}
+      SMS_PROVIDER: ${SMS_PROVIDER:-bulksmsbd}
+      SMS_API_KEY: ${SMS_API_KEY:-}
+      SMS_SENDER_ID: ${SMS_SENDER_ID:-}
+      ALLOW_CONSOLE_SMS: ${ALLOW_CONSOLE_SMS:-false}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      AUTH_MAX_REQUESTS_PER_HOUR: ${AUTH_MAX_REQUESTS_PER_HOUR:-30}
+      OTP_MAX_PER_HOUR: ${OTP_MAX_PER_HOUR:-5}
+      OTP_MAX_ATTEMPTS: ${OTP_MAX_ATTEMPTS:-5}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:?set CLOUDINARY_CLOUD_NAME (photo storage)}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:?set CLOUDINARY_API_KEY}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:?set CLOUDINARY_API_SECRET}
+      CLOUDINARY_FOLDER: ${CLOUDINARY_FOLDER:-bachelornest}
+      # Old photos uploaded before Cloudinary are still served from here until moved.
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      - uploads:/data/uploads
+
+  # One-off: docker compose run --rm migrate
+  migrate:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+      target: build
+    profiles: ["tools"]
+    depends_on:
+      db:
+        condition: service_healthy
+    working_dir: /app/apps/api
+    environment:
+      DATABASE_URL: mysql://bachelornest:${DB_PASSWORD}@db:3306/bachelornest
+    command: sh -c "npx prisma migrate deploy && npx prisma db seed"
+
+  # One-off admin tools, e.g. docker compose run --rm tools npm run make-admin -- 01XXXXXXXXX
+  tools:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+      target: build
+    profiles: ["tools"]
+    depends_on:
+      db:
+        condition: service_healthy
+    working_dir: /app/apps/api
+    environment: *api-env
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: https://${DOMAIN}/api
+        NEXT_PUBLIC_SITE_URL: https://${DOMAIN}
+        NEXT_PUBLIC_GA_ID: ${GA_ID:-}
+        NEXT_PUBLIC_FIREBASE_API_KEY: ${FIREBASE_API_KEY:-}
+        NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${FIREBASE_AUTH_DOMAIN:-}
+        NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
+        NEXT_PUBLIC_FIREBASE_APP_ID: ${FIREBASE_APP_ID:-}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_INTERNAL_URL: http://api:4000/api
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    depends_on: [web, api]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in deploy/.env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL (for Let's Encrypt expiry notices)}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  db-data:
+  uploads:
+  caddy-data:
+  caddy-config:

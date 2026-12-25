@@ -1,0 +1,6 @@
+-- AlterTable
+ALTER TABLE `ListingImage` ADD COLUMN `bytes` INTEGER NULL,
+    ADD COLUMN `height` INTEGER NULL,
+    ADD COLUMN `storage` ENUM('LOCAL', 'CLOUDINARY') NOT NULL DEFAULT 'LOCAL',
+    ADD COLUMN `width` INTEGER NULL;
+

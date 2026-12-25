@@ -1,0 +1,35 @@
+{
+  "name": "bachelornest",
+  "private": true,
+  "version": "0.1.0",
+  "description": "BachelorNest — Dhaka-focused seat, room and flat rental platform for bachelors",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build:shared": "npm run build -w @bachelornest/shared",
+    "dev": "npm run build:shared && concurrently -n shared,api,web -c magenta,blue,green \"npm run dev -w @bachelornest/shared -- --preserveWatchOutput\" \"npm run dev -w @bachelornest/api\" \"npm run dev -w @bachelornest/web\"",
+    "dev:api": "npm run build:shared && npm run dev -w @bachelornest/api",
+    "dev:web": "npm run build:shared && npm run dev -w @bachelornest/web",
+    "build": "npm run build:shared && npm run build -w @bachelornest/api && npm run build -w @bachelornest/web",
+    "typecheck": "npm run build:shared && npm run typecheck --workspaces --if-present",
+    "db:migrate": "npm run db:migrate -w @bachelornest/api",
+    "db:seed": "npm run db:seed -w @bachelornest/api",
+    "db:studio": "npm run db:studio -w @bachelornest/api",
+    "format": "prettier --write ."
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "prettier": "^3.10.1",
+    "typescript": "^7.0.2"
+  },
+  "allowScripts": {
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true,
+    "esbuild@0.28.2": true
+  }
+}

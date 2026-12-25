@@ -1,0 +1,423 @@
+// BachelorNest database schema (MySQL / MariaDB)
+// After editing: npm run db:migrate -- --name <change_name>
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ───────────────────────── Enums (keep in sync with packages/shared/src/constants/enums.ts)
+
+enum Role {
+  TENANT
+  LANDLORD
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum ListingType {
+  SEAT
+  ROOM
+  FLAT
+  SUBLET
+}
+
+enum GenderPref {
+  MALE
+  FEMALE
+  ANY
+}
+
+enum TenantPref {
+  STUDENT
+  JOB_HOLDER
+  ANY
+}
+
+enum ListingStatus {
+  DRAFT
+  AWAITING_PAYMENT
+  PENDING
+  ACTIVE
+  RENTED
+  EXPIRED
+  REJECTED
+}
+
+enum LandmarkType {
+  UNIVERSITY
+  COLLEGE
+  OFFICE_HUB
+  HOSPITAL
+}
+
+enum InquiryStatus {
+  NEW
+  READ
+  REPLIED
+  CLOSED
+}
+
+enum ReportReason {
+  FAKE
+  ALREADY_RENTED
+  SCAM
+  WRONG_INFO
+  OFFENSIVE
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum PaymentPurpose {
+  AD_POST // landlord pays per ad / per 30-day repost
+  CONTACT_PASS // see landlords' phone + address for N days
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+// ───────────────────────── Users & auth
+
+/// What a tenant does — decides which ID card they upload (university or job).
+enum Occupation {
+  STUDENT
+  JOB_HOLDER
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+model User {
+  id              String   @id @default(cuid())
+  name            String   @db.VarChar(100)
+  phone           String   @unique @db.VarChar(15)
+  email           String?  @unique @db.VarChar(191)
+  role            Role     @default(TENANT)
+  avatarUrl       String?  @db.VarChar(500)
+  bio             String?  @db.VarChar(500)
+  isPhoneVerified Boolean  @default(false)
+  isVerifiedOwner Boolean  @default(false) // manual "verified landlord" badge
+  isBanned        Boolean  @default(false)
+  lastLoginAt     DateTime?
+  passwordHash    String?  @db.VarChar(255) // super admin only (password login)
+  firebaseUid     String?  @unique @db.VarChar(128) // Google sign-in through Firebase
+  contactPassUntil DateTime? // paid contact pass: can see landlords' phone + address until then
+
+  // Tenant profile details — private: only the user themselves (and staff) can see them.
+  gender                 Gender?
+  university             String?  @db.VarChar(150)
+  address                String?  @db.VarChar(300) // permanent / home address
+  emergencyContactName   String?  @db.VarChar(100)
+  emergencyContactPhone  String?  @db.VarChar(15)
+  emergencyContactRelation String? @db.VarChar(50)
+  occupation             Occupation?
+  // Uploaded profile photo (avatarUrl may also be a Google photo, which has no publicId).
+  avatarPublicId         String?       @db.VarChar(255)
+  avatarStorage          ImageStorage?
+  // University / job ID card photo. PRIVATE file: never a public link, served only to the user and staff.
+  idCardPublicId         String?       @db.VarChar(255)
+  idCardStorage          ImageStorage?
+  idCardUploadedAt       DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  listings         Listing[]
+  favorites        Favorite[]
+  inquiriesSent    Inquiry[]      @relation("InquirySender")
+  reports          Report[]
+  refreshTokens    RefreshToken[]
+  subscriptions    Subscription[]
+  payments         Payment[]
+}
+
+model OtpCode {
+  id        Int      @id @default(autoincrement())
+  phone     String   @db.VarChar(15)
+  codeHash  String   @db.VarChar(255)
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([phone, createdAt])
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique @db.VarChar(255)
+  userAgent String?  @db.VarChar(255)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ───────────────────────── Locations
+
+model Area {
+  id        Int     @id @default(autoincrement())
+  slug      String  @unique @db.VarChar(100)
+  name      String  @db.VarChar(100)
+  nameBn    String  @db.VarChar(100)
+  parentId  Int?
+  isPopular Boolean @default(false)
+  sortOrder Int     @default(0)
+
+  parent    Area?      @relation("AreaTree", fields: [parentId], references: [id])
+  children  Area[]     @relation("AreaTree")
+  listings  Listing[]
+  landmarks Landmark[]
+
+  @@index([parentId])
+}
+
+model Landmark {
+  id        Int          @id @default(autoincrement())
+  slug      String       @unique @db.VarChar(100)
+  name      String       @db.VarChar(150)
+  shortName String       @db.VarChar(50)
+  type      LandmarkType
+  areaId    Int
+
+  area     Area              @relation(fields: [areaId], references: [id])
+  listings ListingLandmark[]
+}
+
+model Amenity {
+  id       Int              @id @default(autoincrement())
+  slug     String           @unique @db.VarChar(50)
+  name     String           @db.VarChar(100)
+  nameBn   String           @db.VarChar(100)
+  icon     String           @db.VarChar(50)
+  listings ListingAmenity[]
+}
+
+// ───────────────────────── Listings
+
+model Listing {
+  id                String        @id @default(cuid())
+  slug              String        @unique @db.VarChar(191)
+  ownerId           String
+  title             String        @db.VarChar(120)
+  description       String        @db.Text
+  type              ListingType
+  rent              Int // BDT per month
+  deposit           Int? // advance
+  serviceCharge     Int?
+  utilitiesIncluded Boolean       @default(false)
+  areaId            Int
+  addressLine       String        @db.VarChar(255) // full address — only shown to logged-in users
+  lat               Decimal?      @db.Decimal(10, 7)
+  lng               Decimal?      @db.Decimal(10, 7)
+  genderPref        GenderPref    @default(ANY)
+  tenantPref        TenantPref    @default(ANY)
+  totalSeats        Int?
+  availableSeats    Int?
+  bedrooms          Int?
+  bathrooms         Int?
+  floor             Int?
+  availableFrom     DateTime
+  mealSystem        Boolean       @default(false)
+  status            ListingStatus @default(PENDING)
+  rejectionReason   String?       @db.VarChar(255)
+  viewCount         Int           @default(0)
+  isFeatured        Boolean       @default(false) // premium later
+  featuredUntil     DateTime?
+  publishedAt       DateTime?
+  expiresAt         DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  owner     User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  area      Area              @relation(fields: [areaId], references: [id])
+  images    ListingImage[]
+  amenities ListingAmenity[]
+  landmarks ListingLandmark[]
+  favorites Favorite[]
+  inquiries Inquiry[]
+  reports   Report[]
+  payments  Payment[]
+
+  @@index([status, areaId, type, rent])
+  @@index([status, isFeatured, publishedAt])
+  @@index([ownerId])
+}
+
+/// Where an uploaded image lives. The database keeps only the link (url) and the provider's id.
+enum ImageStorage {
+  LOCAL
+  CLOUDINARY
+}
+
+model ListingImage {
+  id        String       @id @default(cuid())
+  listingId String
+  url       String       @db.VarChar(500) // public https link served by the provider
+  publicId  String       @db.VarChar(255) // provider id, used to delete the file
+  storage   ImageStorage @default(LOCAL)
+  width     Int?
+  height    Int?
+  bytes     Int?
+  sortOrder Int          @default(0)
+  createdAt DateTime     @default(now())
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, sortOrder])
+}
+
+model ListingAmenity {
+  listingId String
+  amenityId Int
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  amenity Amenity @relation(fields: [amenityId], references: [id], onDelete: Cascade)
+
+  @@id([listingId, amenityId])
+}
+
+model ListingLandmark {
+  listingId  String
+  landmarkId Int
+
+  listing  Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  landmark Landmark @relation(fields: [landmarkId], references: [id], onDelete: Cascade)
+
+  @@id([listingId, landmarkId])
+}
+
+// ───────────────────────── Engagement
+
+model Favorite {
+  userId    String
+  listingId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@id([userId, listingId])
+}
+
+model Inquiry {
+  id          String        @id @default(cuid())
+  listingId   String
+  senderId    String
+  message     String        @db.Text
+  phoneShared Boolean       @default(false)
+  status      InquiryStatus @default(NEW)
+  createdAt   DateTime      @default(now())
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  sender  User    @relation("InquirySender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([listingId])
+  @@index([senderId])
+}
+
+model Report {
+  id         String       @id @default(cuid())
+  listingId  String
+  reporterId String
+  reason     ReportReason
+  details    String?      @db.VarChar(1000)
+  status     ReportStatus @default(OPEN)
+  createdAt  DateTime     @default(now())
+
+  listing  Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  reporter User    @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([listingId, reporterId])
+  @@index([status])
+}
+
+// ───────────────────────── Premium (unused until launch of paid plans)
+
+model Plan {
+  id           Int     @id @default(autoincrement())
+  slug         String  @unique @db.VarChar(50)
+  name         String  @db.VarChar(100)
+  priceBdt     Int
+  durationDays Int
+  features     Json
+  isActive     Boolean @default(true)
+
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id       String             @id @default(cuid())
+  userId   String
+  planId   Int
+  startsAt DateTime
+  endsAt   DateTime
+  status   SubscriptionStatus @default(ACTIVE)
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan     Plan      @relation(fields: [planId], references: [id])
+  payments Payment[]
+
+  @@index([userId, status])
+}
+
+model Payment {
+  id             String         @id @default(cuid())
+  userId         String
+  subscriptionId String?
+  purpose        PaymentPurpose
+  listingId      String? // for AD_POST
+  amountBdt      Int
+  gateway        String         @db.VarChar(30) // bkash | nagad (manual send-money)
+  senderPhone    String?        @db.VarChar(15)
+  transactionId  String?        @unique @db.VarChar(100)
+  status         PaymentStatus  @default(PENDING) // SUCCESS = approved, FAILED = rejected
+  adminNote      String?        @db.VarChar(255)
+  reviewedById   String?
+  reviewedAt     DateTime?
+  rawResponse    Json?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @default(now()) @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing      Listing?      @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id])
+
+  @@index([userId])
+  @@index([status, createdAt])
+  @@index([listingId])
+}
+
+// ───────────────────────── Site settings (super admin)
+
+model SiteSetting {
+  key       String   @id @db.VarChar(50)
+  value     String   @db.VarChar(255)
+  updatedAt DateTime @default(now()) @updatedAt
+}
