@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ListingCardDTO } from "@bachelornest/shared";
 import { api, ApiClientError } from "@/lib/api";
+import { AlertPopup } from "@/components/common/AlertPopup";
 import { useConfirm, type ConfirmOptions } from "@/components/common/ConfirmProvider";
 import { Button, inputClass } from "@/components/ui/form";
 import { StatusBadge } from "./StatusBadge";
@@ -142,7 +143,7 @@ export function ListingActions({ listing }: { listing: ListingCardDTO }) {
           </div>
         </form>
       )}
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <AlertPopup onClose={() => setError(undefined)}>{error}</AlertPopup>}
     </div>
   );
 }

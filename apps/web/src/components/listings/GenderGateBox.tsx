@@ -7,7 +7,7 @@ import { UserRound } from "lucide-react";
 import { GENDERS, GENDER_LABELS, type Gender, type GenderPref } from "@bachelornest/shared";
 import { api, ApiClientError } from "@/lib/api";
 import { useI18n } from "@/i18n/client";
-import { Alert } from "@/components/ui/form";
+import { AlertPopup } from "@/components/common/AlertPopup";
 
 export const genderGateText = {
   en: {
@@ -85,7 +85,7 @@ export function GenderGateBox({ adPref }: { adPref: GenderPref }) {
         <UserRound className="size-4" aria-hidden /> {t.needTitle}
       </p>
       <p className="text-muted">{t.needText(forWho)}</p>
-      {error && <Alert>{error}</Alert>}
+      {error && <AlertPopup onClose={() => setError(undefined)}>{error}</AlertPopup>}
       <div className="grid gap-2">
         {GENDERS.map((g) => (
           <button

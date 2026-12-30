@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { AlertPopup } from "@/components/common/AlertPopup";
 import { api, ApiClientError } from "@/lib/api";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/utils";
@@ -37,7 +38,7 @@ export function RoleToggle({ role }: { role: SwitchableRole }) {
   ] as const;
 
   return (
-    <div className="relative">
+    <div>
       <div
         role="group"
         aria-label={t.nav.switchRole}
@@ -61,11 +62,7 @@ export function RoleToggle({ role }: { role: SwitchableRole }) {
           </button>
         ))}
       </div>
-      {error && (
-        <p role="alert" className="absolute top-full right-0 mt-2 w-56 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 shadow-card-hover dark:border-red-900 dark:bg-red-950 dark:text-red-300">
-          {error}
-        </p>
-      )}
+      {error && <AlertPopup onClose={() => setError(undefined)}>{error}</AlertPopup>}
     </div>
   );
 }

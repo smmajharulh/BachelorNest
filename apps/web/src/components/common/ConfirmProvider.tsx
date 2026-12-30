@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { CircleHelp, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, inputClass } from "@/components/ui/form";
@@ -16,28 +16,44 @@ export type ConfirmOptions = {
   typeToConfirm?: string;
 };
 
-const ConfirmContext = createContext<(options: ConfirmOptions) => Promise<boolean>>(async () => false);
+export type PromptOptions = Omit<ConfirmOptions, "typeToConfirm"> & {
+  input: { label: string; value?: string; type?: "text" | "email" };
+};
+
+type Dialogs = {
+  confirm: (options: ConfirmOptions) => Promise<boolean>;
+  prompt: (options: PromptOptions) => Promise<string | null>;
+};
+
+const ConfirmContext = createContext<Dialogs>({ confirm: async () => false, prompt: async () => null });
 
 /** `const confirm = useConfirm(); if (!(await confirm({ title, action }))) return;` */
-export const useConfirm = () => useContext(ConfirmContext);
+export const useConfirm = () => useContext(ConfirmContext).confirm;
 
-/** The site's "are you sure?" pop-up, used instead of the browser's own confirm box. */
+/** Asks for one line of text; null when cancelled. */
+export const usePrompt = () => useContext(ConfirmContext).prompt;
+
+/** The site's "are you sure?" pop-up, used instead of the browser's own confirm and prompt boxes. */
 export function ConfirmProvider({ children }: { children: React.ReactNode }) {
-  const [options, setOptions] = useState<ConfirmOptions | null>(null);
+  const [options, setOptions] = useState<(ConfirmOptions & Partial<PromptOptions>) | null>(null);
   const [typed, setTyped] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
-  const resolve = useRef<((yes: boolean) => void) | null>(null);
+  const resolve = useRef<((answer: string | null) => void) | null>(null);
 
-  const confirm = useCallback((next: ConfirmOptions) => {
-    resolve.current?.(false);
-    setTyped("");
+  const ask = useCallback((next: ConfirmOptions & Partial<PromptOptions>) => {
+    resolve.current?.(null);
+    setTyped(next.input?.value ?? "");
     setOptions(next);
-    return new Promise<boolean>((r) => {
+    return new Promise<string | null>((r) => {
       resolve.current = r;
     });
   }, []);
+  const dialogs = useMemo<Dialogs>(
+    () => ({ confirm: async (o) => (await ask(o)) !== null, prompt: (o) => ask(o) }),
+    [ask],
+  );
 
   useEffect(() => {
     if (!options) return;
@@ -48,7 +64,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   }, [options]);
 
   function answer(yes: boolean) {
-    resolve.current?.(yes);
+    resolve.current?.(yes ? typed : null);
     resolve.current = null;
     dialog.current?.close();
     setOptions(null);
@@ -59,7 +75,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const Icon = options?.danger ? TriangleAlert : CircleHelp;
 
   return (
-    <ConfirmContext.Provider value={confirm}>
+    <ConfirmContext.Provider value={dialogs}>
       {children}
       {options && (
         <dialog
@@ -97,11 +113,12 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                 )}
               </div>
             </div>
-            {word && (
+            {(word || options.input) && (
               <label className="mt-4 block text-sm font-medium">
-                Type <span className="font-mono font-bold">{word}</span> to confirm
+                {word ? <>Type <span className="font-mono font-bold">{word}</span> to confirm</> : options.input?.label}
                 <input
                   ref={input}
+                  type={options.input?.type ?? "text"}
                   className={cn(inputClass, "mt-1.5")}
                   value={typed}
                   onChange={(e) => setTyped(e.target.value)}

@@ -207,6 +207,12 @@ export const en = {
   common: {
     networkError: "Network error — check your connection and try again.",
   },
+  popup: {
+    error: "There's a problem",
+    info: "Please note",
+    success: "Done",
+    ok: "OK",
+  },
   consent: {
     text: "We use Google Analytics cookies to see which pages help people find a place, so we can improve BachelorNest. No ads, and we never sell your data.",
     accept: "Accept",
@@ -421,6 +427,12 @@ export const bn: Dictionary = {
   },
   common: {
     networkError: "নেটওয়ার্ক সমস্যা — ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।",
+  },
+  popup: {
+    error: "একটি সমস্যা হয়েছে",
+    info: "জেনে রাখুন",
+    success: "সম্পন্ন হয়েছে",
+    ok: "ঠিক আছে",
   },
   consent: {
     text: "কোন পেজগুলো মানুষকে বাসা খুঁজতে সাহায্য করছে তা বুঝতে আমরা Google Analytics কুকি ব্যবহার করি, যাতে BachelorNest আরও ভালো করা যায়। কোনো বিজ্ঞাপন নেই, আর আপনার তথ্য কখনো বিক্রি করা হয় না।",

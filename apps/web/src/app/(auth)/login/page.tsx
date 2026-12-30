@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { Home } from "lucide-react";
 import { getI18n } from "@/i18n/server";
+import { PageNotice } from "@/components/common/AlertPopup";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { GoogleLoginForm } from "@/components/auth/GoogleLoginForm";
 import { Alert } from "@/components/ui/form";
@@ -38,7 +39,7 @@ export default async function LoginPage({ searchParams }: Props) {
       <h1 className="text-3xl font-extrabold tracking-tight">{t.login.title}</h1>
       <p className="mt-2 leading-relaxed text-muted">{googleLogin ? t.login.googleSubtitle : t.login.subtitle}</p>
       <div className="mt-8 space-y-4">
-        {ended && <Alert kind="info">{t.login.ended}</Alert>}
+        {ended && <PageNotice param="ended" kind="info">{t.login.ended}</PageNotice>}
         {googleLogin ? (
           <GoogleLoginForm nextPath={nextPath} />
         ) : (

@@ -5,6 +5,7 @@ import { Send } from "lucide-react";
 import { api, ApiClientError } from "@/lib/api";
 import { useI18n } from "@/i18n/client";
 import { trackEvent } from "@/lib/analytics";
+import { AlertPopup } from "@/components/common/AlertPopup";
 import { Alert, Button, inputClass } from "@/components/ui/form";
 
 export function InquiryForm({ listingId }: { listingId: string }) {
@@ -15,8 +16,15 @@ export function InquiryForm({ listingId }: { listingId: string }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string>();
   const [sent, setSent] = useState(false);
+  const [showSent, setShowSent] = useState(true);
 
-  if (sent) return <Alert kind="success">{t.inquiry.sent}</Alert>;
+  if (sent)
+    return (
+      <>
+        <Alert kind="success">{t.inquiry.sent}</Alert>
+        {showSent && <AlertPopup kind="success" onClose={() => setShowSent(false)}>{t.inquiry.sent}</AlertPopup>}
+      </>
+    );
 
   if (!open) {
     return (
@@ -51,7 +59,7 @@ export function InquiryForm({ listingId }: { listingId: string }) {
       <label htmlFor="inquiry" className="text-sm font-semibold">
         {t.inquiry.title}
       </label>
-      {error && <Alert>{error}</Alert>}
+      {error && <AlertPopup onClose={() => setError(undefined)}>{error}</AlertPopup>}
       <textarea
         id="inquiry"
         rows={4}

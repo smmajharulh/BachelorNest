@@ -6,7 +6,8 @@ import { Flag } from "lucide-react";
 import { REPORT_REASONS, REPORT_REASON_LABELS, type ReportReason } from "@bachelornest/shared";
 import { api, ApiClientError } from "@/lib/api";
 import { useI18n } from "@/i18n/client";
-import { Alert, Button, inputClass } from "@/components/ui/form";
+import { AlertPopup } from "@/components/common/AlertPopup";
+import { Button, inputClass } from "@/components/ui/form";
 
 export function ReportButton({ listingId, loggedIn, loginHref }: { listingId: string; loggedIn: boolean; loginHref: string }) {
   const router = useRouter();
@@ -16,8 +17,15 @@ export function ReportButton({ listingId, loggedIn, loginHref }: { listingId: st
   const [details, setDetails] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ kind: "success" | "error"; text: string }>();
+  const [showThanks, setShowThanks] = useState(true);
 
-  if (result?.kind === "success") return <p className="text-sm text-muted">{result.text}</p>;
+  if (result?.kind === "success")
+    return (
+      <>
+        <p className="text-sm text-muted">{result.text}</p>
+        {showThanks && <AlertPopup kind="success" onClose={() => setShowThanks(false)}>{result.text}</AlertPopup>}
+      </>
+    );
 
   if (!open) {
     return (
@@ -65,7 +73,7 @@ export function ReportButton({ listingId, loggedIn, loginHref }: { listingId: st
         value={details}
         onChange={(e) => setDetails(e.target.value)}
       />
-      {result?.kind === "error" && <Alert>{result.text}</Alert>}
+      {result?.kind === "error" && <AlertPopup onClose={() => setResult(undefined)}>{result.text}</AlertPopup>}
       <div className="flex gap-2">
         <Button type="submit" variant="danger" loading={busy}>
           {t.report.submit}

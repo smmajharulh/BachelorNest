@@ -7,7 +7,8 @@ import type { SupportType } from "@bachelornest/shared";
 import { api, ApiClientError } from "@/lib/api";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/utils";
-import { Alert, Button, Field, inputClass } from "@/components/ui/form";
+import { AlertPopup } from "@/components/common/AlertPopup";
+import { Button, Field, inputClass } from "@/components/ui/form";
 
 const L = {
   en: {
@@ -70,7 +71,7 @@ export function ContactForm({ phone, initialType }: { phone: string; initialType
       router.refresh(); // shows it under "Your recent requests"
     } catch (err) {
       if (err instanceof ApiClientError) setErrors(err.fieldErrors);
-      setResult({ kind: "error", text: err instanceof ApiClientError ? err.message : dict.common.networkError });
+      setResult({ kind: "error", text: err instanceof ApiClientError ? (Object.values(err.fieldErrors)[0]?.[0] ?? err.message) : dict.common.networkError });
     } finally {
       setBusy(false);
     }
@@ -146,7 +147,7 @@ export function ContactForm({ phone, initialType }: { phone: string; initialType
         />
       </Field>
 
-      {result && <Alert kind={result.kind}>{result.text}</Alert>}
+      {result && <AlertPopup kind={result.kind} onClose={() => setResult(undefined)}>{result.text}</AlertPopup>}
       <Button type="submit" loading={busy} className="w-full sm:w-auto">
         {t.send}
       </Button>

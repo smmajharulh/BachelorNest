@@ -6,6 +6,7 @@ import type { PaymentMethod, PaymentPurpose, SiteSettingsDTO } from "@bachelorne
 import { api, ApiClientError } from "@/lib/api";
 import { useI18n } from "@/i18n/client";
 import { formatBdt } from "@/lib/utils";
+import { AlertPopup } from "@/components/common/AlertPopup";
 import { Alert, Button, Field, inputClass } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 
@@ -68,9 +69,27 @@ export function PaymentForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string>();
   const [done, setDone] = useState(false);
+  const [showDone, setShowDone] = useState(true);
 
   if (!method) return <Alert kind="info">{t.notOpen}</Alert>;
-  if (done) return <Alert kind="success">{t.done}</Alert>;
+  if (done)
+    return (
+      <>
+        <Alert kind="success">{t.done}</Alert>
+        {showDone && (
+          <AlertPopup
+            kind="success"
+            onClose={() => {
+              setShowDone(false);
+              // Not earlier: the refreshed page has no payment form, which would take this pop-up with it.
+              router.refresh();
+            }}
+          >
+            {t.done}
+          </AlertPopup>
+        )}
+      </>
+    );
 
   const number = method === "BKASH" ? settings.bkashNumber : settings.nagadNumber;
 
@@ -82,7 +101,6 @@ export function PaymentForm({
     try {
       await api("/payments", { method: "POST", json: { purpose, listingId, method, senderPhone, trxId } });
       setDone(true);
-      router.refresh();
     } catch (err) {
       if (err instanceof ApiClientError) {
         const fe = Object.fromEntries(Object.entries(err.fieldErrors).map(([k, v]) => [k, v[0] ?? ""]));
@@ -122,7 +140,7 @@ export function PaymentForm({
 
       <div className="space-y-4">
         <p className="font-semibold">{t.step2}</p>
-        {formError && <Alert>{formError}</Alert>}
+        {formError && <AlertPopup onClose={() => setFormError(undefined)}>{formError}</AlertPopup>}
         <Field label={t.sender} htmlFor="senderPhone" error={errors.senderPhone}>
           <input id="senderPhone" inputMode="tel" className={inputClass} value={senderPhone} onChange={(e) => setSenderPhone(e.target.value)} />
         </Field>

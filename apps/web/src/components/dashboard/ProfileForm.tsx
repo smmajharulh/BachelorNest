@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { GENDERS, GENDER_LABELS, LANDMARKS, OCCUPATIONS, OCCUPATION_LABELS, isStaff, type Gender, type MeDTO, type Occupation } from "@bachelornest/shared";
 import { AvatarUpload, IdCardUpload } from "./ProfileImages";
 import { api, ApiClientError } from "@/lib/api";
-import { Alert, Button, Field, inputClass } from "@/components/ui/form";
+import { AlertPopup } from "@/components/common/AlertPopup";
+import { Button, Field, inputClass } from "@/components/ui/form";
 
 /**
  * The profile form. With `adminUserId` an admin edits someone else's profile: it saves to the admin API,
@@ -84,7 +85,7 @@ export function ProfileForm({
   return (
     <form onSubmit={onSubmit} className="space-y-4 rounded-2xl border border-border bg-background p-5 shadow-card">
       <AvatarUpload user={user} adminUserId={adminUserId} />
-      {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
+      {msg && <AlertPopup kind={msg.kind} onClose={() => setMsg(undefined)}>{msg.text}</AlertPopup>}
       {isAdmin ? (
         <Field label="Mobile number" htmlFor="phone" hint="Shown to tenants on this person's ads. Must be unique.">
           <input id="phone" type="tel" inputMode="tel" className={inputClass} value={phone} onChange={(e) => setPhone(e.target.value)} required />

@@ -24,8 +24,9 @@ import {
 import { api, ApiClientError } from "@/lib/api";
 import { compressImage } from "@/lib/compress-image";
 import { cn } from "@/lib/utils";
+import { AlertPopup } from "@/components/common/AlertPopup";
 import { useConfirm } from "@/components/common/ConfirmProvider";
-import { Alert, Button, Field, inputClass } from "@/components/ui/form";
+import { Button, Field, inputClass } from "@/components/ui/form";
 import { imageUrl } from "@/lib/image-url";
 
 type Props = {
@@ -228,7 +229,6 @@ export function ListingForm({ areas, amenities, landmarks, initial, isAdmin = fa
       } else {
         setFormError("Network error — check your connection and try again.");
       }
-      window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
       setSaving(undefined);
     }
@@ -248,15 +248,15 @@ export function ListingForm({ areas, amenities, landmarks, initial, isAdmin = fa
         void save("submit");
       }}
       className="space-y-6" noValidate>
-      {formError && <Alert>{formError}</Alert>}
+      {formError && <AlertPopup onClose={() => setFormError(undefined)}>{formError}</AlertPopup>}
       {posted && (
-        <Alert kind="success">
+        <AlertPopup kind="success" onClose={() => setPosted(undefined)}>
           Live now for {posted.owner}.{" "}
           <a href={`/listings/${posted.slug}`} target="_blank" rel="noreferrer" className="font-semibold underline">
             View ad
           </a>{" "}
           — the form is cleared for the next one (landlord details kept).
-        </Alert>
+        </AlertPopup>
       )}
 
       {isAdmin && !isEdit && !draftId && (

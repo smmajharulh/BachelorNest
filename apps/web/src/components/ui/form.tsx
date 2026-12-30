@@ -19,7 +19,7 @@ export function Field({
   className?: string;
 }) {
   return (
-    <div className={cn("space-y-1.5", className)}>
+    <div className={cn("space-y-1.5", className)} data-field-error={error ? "" : undefined}>
       <label htmlFor={htmlFor} className="block text-sm font-semibold text-foreground">
         {label}
       </label>

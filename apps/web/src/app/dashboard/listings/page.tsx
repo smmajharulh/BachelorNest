@@ -5,10 +5,10 @@ import type { ListingCardDTO } from "@bachelornest/shared";
 import { canPostAds } from "@bachelornest/shared";
 import { requireUser } from "@/lib/auth";
 import { serverApi } from "@/lib/server-api";
+import { PageNotice } from "@/components/common/AlertPopup";
 import { LandlordOnlyNotice } from "@/components/dashboard/LandlordOnlyNotice";
 import { ListingCard } from "@/components/listings/ListingCard";
 import { ListingActions } from "@/components/dashboard/ListingActions";
-import { Alert } from "@/components/ui/form";
 
 export const metadata: Metadata = { title: "My ads" };
 
@@ -36,12 +36,12 @@ export default async function MyListingsPage({ searchParams }: Props) {
       </div>
 
       {created && (
-        <Alert kind="success">
+        <PageNotice param="created">
           Your ad was submitted! Our team reviews new ads to keep BachelorNest scam-free — it usually goes live within a few hours.
-        </Alert>
+        </PageNotice>
       )}
-      {draft && <Alert kind="success">Draft saved. Only you can see it — tap Continue when you&apos;re ready to finish and submit it.</Alert>}
-      {updated && <Alert kind="success">Your changes were saved.</Alert>}
+      {draft && <PageNotice param="draft">Draft saved. Only you can see it — tap Continue when you&apos;re ready to finish and submit it.</PageNotice>}
+      {updated && <PageNotice param="updated">Your changes were saved.</PageNotice>}
 
       {listings.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border px-4 py-16 text-center">

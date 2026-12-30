@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ListingStatus, ModerateListingInput } from "@bachelornest/shared";
 import { api, ApiClientError } from "@/lib/api";
+import { AlertPopup } from "@/components/common/AlertPopup";
 import { Button } from "@/components/ui/form";
 
 type ReasonAction = Exclude<ModerateListingInput["action"], "APPROVE">;
@@ -87,7 +88,7 @@ export function ModerateButtons({
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />
-        {error && <p className="text-xs text-red-600">{error}</p>}
+        {error && <AlertPopup onClose={() => setError(undefined)}>{error}</AlertPopup>}
         <div className="flex gap-2">
           <Button variant="danger" className="flex-1 py-1.5" loading={busy} onClick={() => send({ action: asking, reason })}>
             {form.submit}
@@ -124,7 +125,7 @@ export function ModerateButtons({
           </Button>
         )}
       </div>
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <AlertPopup onClose={() => setError(undefined)}>{error}</AlertPopup>}
     </div>
   );
 }

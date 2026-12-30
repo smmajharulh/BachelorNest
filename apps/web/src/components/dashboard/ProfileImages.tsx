@@ -8,8 +8,8 @@ import { api, ApiClientError, PUBLIC_API_URL } from "@/lib/api";
 import { compressImage } from "@/lib/compress-image";
 import { imageUrl } from "@/lib/image-url";
 import { formatDate } from "@/lib/utils";
+import { AlertPopup } from "@/components/common/AlertPopup";
 import { useConfirm } from "@/components/common/ConfirmProvider";
-import { Alert } from "@/components/ui/form";
 
 const ACCEPT = "image/*,.heic,.heif";
 
@@ -83,7 +83,7 @@ export function AvatarUpload({ user, adminUserId }: { user: MeDTO; adminUserId?:
           </div>
         </div>
       </div>
-      {error && <Alert>{error}</Alert>}
+      {error && <AlertPopup onClose={() => setError(undefined)}>{error}</AlertPopup>}
     </div>
   );
 }
@@ -144,7 +144,7 @@ export function IdCardUpload({ user, occupation, adminUserId }: { user: MeDTO; o
         ) : (
           <p className="text-sm text-muted">Not uploaded yet — they can&apos;t contact owners until they add it.</p>
         )}
-        {error && <Alert>{error}</Alert>}
+        {error && <AlertPopup onClose={() => setError(undefined)}>{error}</AlertPopup>}
       </div>
     );
   }
@@ -200,7 +200,7 @@ export function IdCardUpload({ user, occupation, adminUserId }: { user: MeDTO; o
           <span className="text-xs text-muted">Choose student or job holder first.</span>
         ) : null}
       </div>
-      {error && <Alert>{error}</Alert>}
+      {error && <AlertPopup onClose={() => setError(undefined)}>{error}</AlertPopup>}
     </div>
   );
 }

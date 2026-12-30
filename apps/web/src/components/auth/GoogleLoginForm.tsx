@@ -6,6 +6,7 @@ import { api, ApiClientError } from "@/lib/api";
 import { trackEvent } from "@/lib/analytics";
 import { getGoogleIdToken } from "@/lib/firebase";
 import { useI18n } from "@/i18n/client";
+import { AlertPopup } from "@/components/common/AlertPopup";
 import { Alert, Button, Field, inputClass } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 import { GENDERS, GENDER_LABELS, type Gender } from "@bachelornest/shared";
@@ -84,7 +85,7 @@ export function GoogleLoginForm({ nextPath }: { nextPath: string }) {
 
   return (
     <div className="space-y-5 rounded-3xl border border-border bg-background/95 p-6 shadow-float backdrop-blur sm:p-8">
-      {error && <Alert>{error}</Alert>}
+      {error && <AlertPopup onClose={() => setError(undefined)}>{error}</AlertPopup>}
 
       {!idToken ? (
         <>

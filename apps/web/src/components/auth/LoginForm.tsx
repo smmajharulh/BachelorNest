@@ -4,6 +4,7 @@ import { trackEvent } from "@/lib/analytics";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiClientError } from "@/lib/api";
+import { AlertPopup } from "@/components/common/AlertPopup";
 import { Alert, Button, Field, inputClass } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/i18n/client";
@@ -60,7 +61,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
 
   return (
     <div className="space-y-5 rounded-3xl border border-border bg-background/95 p-6 shadow-float backdrop-blur sm:p-8">
-      {error && <Alert>{error}</Alert>}
+      {error && <AlertPopup onClose={() => setError(undefined)}>{error}</AlertPopup>}
 
       {step === "phone" && (
         <form

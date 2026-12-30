@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { SiteSettingsDTO } from "@bachelornest/shared";
 import { api, ApiClientError } from "@/lib/api";
+import { AlertPopup } from "@/components/common/AlertPopup";
 import { Alert, Button, Field, inputClass } from "@/components/ui/form";
 
 export function SettingsForm({ settings }: { settings: SiteSettingsDTO }) {
@@ -32,7 +33,7 @@ export function SettingsForm({ settings }: { settings: SiteSettingsDTO }) {
     } catch (err) {
       if (err instanceof ApiClientError) {
         setErrors(Object.fromEntries(Object.entries(err.fieldErrors).map(([k, v]) => [k, v[0] ?? ""])));
-        setMsg({ kind: "error", text: err.message });
+        setMsg({ kind: "error", text: Object.values(err.fieldErrors)[0]?.[0] ?? err.message });
       } else setMsg({ kind: "error", text: "Network error" });
     } finally {
       setBusy(false);
@@ -44,7 +45,7 @@ export function SettingsForm({ settings }: { settings: SiteSettingsDTO }) {
   return (
     <form onSubmit={save} className="space-y-4 rounded-2xl border border-border bg-background p-5 shadow-card" noValidate>
       {noNumbers && <Alert>Add at least one bKash or Nagad number — until then nobody can pay.</Alert>}
-      {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
+      {msg && <AlertPopup kind={msg.kind} onClose={() => setMsg(undefined)}>{msg.text}</AlertPopup>}
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Ad post fee (৳ per 30 days)" htmlFor="adFeeBdt" error={errors.adFeeBdt}>
           <input id="adFeeBdt" type="number" min={1} className={inputClass} value={f.adFeeBdt} onChange={set("adFeeBdt")} />

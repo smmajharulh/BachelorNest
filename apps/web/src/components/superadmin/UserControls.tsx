@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Role } from "@bachelornest/shared";
 import { api, ApiClientError } from "@/lib/api";
-import { useConfirm, type ConfirmOptions } from "@/components/common/ConfirmProvider";
+import { AlertPopup } from "@/components/common/AlertPopup";
+import { useConfirm, usePrompt, type ConfirmOptions } from "@/components/common/ConfirmProvider";
 
 type Editable = "TENANT" | "LANDLORD" | "ADMIN";
 
@@ -84,7 +85,7 @@ export function UserControls({
           {isBanned ? "Unban" : "Ban"}
         </button>
       </div>
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <AlertPopup onClose={() => setError(undefined)}>{error}</AlertPopup>}
     </div>
   );
 }
@@ -92,11 +93,17 @@ export function UserControls({
 /** Shows the account's Google email; lets the super admin set it so the person can sign in with Google. */
 export function EmailControl({ userId, name, email, linked }: { userId: string; name: string; email: string | null; linked: boolean }) {
   const router = useRouter();
+  const prompt = usePrompt();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
   async function edit() {
-    const next = window.prompt(`Google email for ${name} (leave empty to remove):`, email ?? "");
+    const next = await prompt({
+      title: `Google email for ${name}`,
+      text: "They can sign in with this Google account. Leave it empty to remove it.",
+      action: "Save",
+      input: { label: "Email", type: "email", value: email ?? "" },
+    });
     if (next === null || next.trim() === (email ?? "")) return;
     setBusy(true);
     setError(undefined);
@@ -124,7 +131,7 @@ export function EmailControl({ userId, name, email, linked }: { userId: string; 
       <button className="text-xs font-semibold text-brand-700 hover:underline disabled:opacity-50" disabled={busy} onClick={edit}>
         {email ? "Change" : "Set"}
       </button>
-      {error && <p role="alert" className="basis-full text-xs whitespace-normal text-red-600">{error}</p>}
+      {error && <AlertPopup onClose={() => setError(undefined)}>{error}</AlertPopup>}
     </div>
   );
 }

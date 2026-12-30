@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiClientError } from "@/lib/api";
+import { AlertPopup } from "@/components/common/AlertPopup";
 import { useConfirm } from "@/components/common/ConfirmProvider";
 import { Button } from "@/components/ui/form";
 
@@ -52,7 +53,7 @@ export function PaymentReviewButtons({ paymentId, summary }: { paymentId: string
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
-        {error && <p className="text-xs text-red-600">{error}</p>}
+        {error && <AlertPopup onClose={() => setError(undefined)}>{error}</AlertPopup>}
         <div className="flex gap-2">
           <Button variant="danger" className="flex-1 py-1.5" loading={busy} onClick={() => send({ action: "REJECT", note })}>
             Reject
@@ -75,7 +76,7 @@ export function PaymentReviewButtons({ paymentId, summary }: { paymentId: string
           Reject
         </Button>
       </div>
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <AlertPopup onClose={() => setError(undefined)}>{error}</AlertPopup>}
     </div>
   );
 }

@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiClientError } from "@/lib/api";
+import { AlertPopup } from "@/components/common/AlertPopup";
 import { useConfirm } from "@/components/common/ConfirmProvider";
 import { Button } from "@/components/ui/form";
 
 /**
- * Deletes an account for good (super admin only; the API checks too). Put it in a `flex flex-wrap` row:
- * an error takes its own line below the buttons.
+ * Deletes an account for good (super admin only; the API checks too).
  */
 export function DeleteUserButton({
   userId,
@@ -60,7 +60,7 @@ export function DeleteUserButton({
       <Button type="button" variant="danger" loading={busy} onClick={remove}>
         Delete
       </Button>
-      {error && <p role="alert" className="basis-full text-xs text-red-600">{error}</p>}
+      {error && <AlertPopup onClose={() => setError(undefined)}>{error}</AlertPopup>}
     </>
   );
 }

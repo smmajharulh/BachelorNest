@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import { AlertPopup } from "@/components/common/AlertPopup";
 import { useConfirm } from "@/components/common/ConfirmProvider";
 import { Button } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
@@ -61,7 +62,7 @@ export function FeeSwitch({ feesEnabled }: { feesEnabled: boolean }) {
             ? "Landlords pay per ad; tenants buy a contact pass to see phone numbers and addresses."
             : "Everyone posts and sees contact details for free."}
         </p>
-        {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+        {error && <AlertPopup onClose={() => setError(undefined)}>{error}</AlertPopup>}
       </div>
       <Button
         onClick={toggle}

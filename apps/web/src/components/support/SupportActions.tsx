@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ResolveSupportRequestInput } from "@bachelornest/shared";
 import { api, ApiClientError } from "@/lib/api";
+import { AlertPopup } from "@/components/common/AlertPopup";
 import { useConfirm } from "@/components/common/ConfirmProvider";
 import { Button } from "@/components/ui/form";
 
@@ -48,7 +49,7 @@ export function SupportActions({
           Dismiss
         </Button>
       </div>
-      {error && <p role="alert" className="max-w-56 text-xs font-medium text-red-600 dark:text-red-400">{error}</p>}
+      {error && <AlertPopup onClose={() => setError(undefined)}>{error}</AlertPopup>}
     </div>
   );
 }

@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiClientError } from "@/lib/api";
-import { Alert, Button, Field, inputClass } from "@/components/ui/form";
+import { AlertPopup } from "@/components/common/AlertPopup";
+import { Button, Field, inputClass } from "@/components/ui/form";
 
 /** Phone + password form, shared by /super-admin/login and /admin/login. */
 export function SuperAdminLoginForm({
@@ -32,7 +33,7 @@ export function SuperAdminLoginForm({
 
   return (
     <form onSubmit={submit} className="space-y-4 rounded-2xl border border-border bg-background p-5 shadow-card" noValidate>
-      {error && <Alert>{error}</Alert>}
+      {error && <AlertPopup onClose={() => setError(undefined)}>{error}</AlertPopup>}
       <Field label="Phone number" htmlFor="phone">
         <input id="phone" inputMode="tel" autoComplete="username" className={inputClass} value={phone} onChange={(e) => setPhone(e.target.value)} />
       </Field>
