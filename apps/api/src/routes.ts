@@ -12,6 +12,7 @@ import { inquiriesRouter } from "./modules/inquiries/inquiries.routes.js";
 import { seoRouter } from "./modules/seo/seo.routes.js";
 import { settingsRouter } from "./modules/settings/settings.routes.js";
 import { paymentsRouter } from "./modules/payments/payments.routes.js";
+import { supportRouter } from "./modules/support/support.routes.js";
 import { superAdminRouter } from "./modules/superadmin/superadmin.routes.js";
 
 export const router = Router();
@@ -37,4 +38,5 @@ router.use("/seo", seoRouter);
 router.use("/admin", adminRouter);
 router.use("/settings", settingsRouter);
 router.use("/payments", paymentsRouter);
+router.use("/support", supportRouter);
 router.use("/super-admin", superAdminRouter);

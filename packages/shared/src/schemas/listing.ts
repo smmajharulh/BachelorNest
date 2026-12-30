@@ -71,6 +71,18 @@ export const createListingSchema = listingFieldsSchema.extend({ onBehalf: onBeha
 );
 export type CreateListingInput = z.infer<typeof createListingSchema>;
 
+/** "Save as draft": nothing is required yet. Publishing the draft checks it with createListingSchema. */
+export const draftListingSchema = listingFieldsSchema.extend({
+  type: z.enum(LISTING_TYPES).default("SEAT"),
+  title: z.string().trim().max(120).default(""),
+  description: z.string().trim().max(5000).default(""),
+  rent: optionalInt(0, LIMITS.MAX_RENT),
+  areaId: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().optional()),
+  addressLine: z.string().trim().max(255).default(""),
+  availableFrom: z.preprocess(emptyToUndefined, z.coerce.date().optional()),
+});
+export type DraftListingInput = z.infer<typeof draftListingSchema>;
+
 export const updateListingSchema = listingFieldsSchema.partial();
 export type UpdateListingInput = z.infer<typeof updateListingSchema>;
 
@@ -80,9 +92,21 @@ export const listingOwnerStatusSchema = z.object({
 });
 export type ListingOwnerStatusInput = z.infer<typeof listingOwnerStatusSchema>;
 
+/** The owner of an archived ad asks an admin to let it go live again. */
+export const repostRequestSchema = z.object({
+  message: z.string().trim().min(5, "Tell us in a few words why the ad should go back up").max(500),
+});
+export type RepostRequestInput = z.infer<typeof repostRequestSchema>;
+
+/** Shown to the ad's owner. */
+const moderationReason = z.string().trim().min(5, "Write a short reason for the owner").max(255);
+
 /** Admin moderation. */
 export const moderateListingSchema = z.discriminatedUnion("action", [
+  /** Also puts an archived ad back. */
   z.object({ action: z.literal("APPROVE") }),
-  z.object({ action: z.literal("REJECT"), reason: z.string().trim().min(5).max(255) }),
+  z.object({ action: z.literal("REJECT"), reason: moderationReason }),
+  z.object({ action: z.literal("ARCHIVE"), reason: moderationReason }),
+  z.object({ action: z.literal("DECLINE_REPOST"), reason: moderationReason }),
 ]);
 export type ModerateListingInput = z.infer<typeof moderateListingSchema>;

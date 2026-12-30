@@ -16,7 +16,7 @@ export default async function FavoritesPage() {
       {favorites.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border px-4 py-16 text-center">
           <p className="font-semibold">Nothing saved yet</p>
-          <p className="mt-1 text-sm text-muted">Tap “Save” on any listing to keep it here.</p>
+          <p className="mt-1 text-sm text-muted">Tap the heart on any listing to keep it here.</p>
           <Link href="/listings" className="mt-4 inline-block rounded-xl bg-brand shadow-brand transition-all hover:bg-brand-700 px-4 py-2 text-sm font-semibold text-white">
             Browse listings
           </Link>

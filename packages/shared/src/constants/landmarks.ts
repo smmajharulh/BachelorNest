@@ -16,4 +16,5 @@ export interface LandmarkSeed {
 export const LANDMARKS: LandmarkSeed[] = [
   { slug: "nsu", name: "North South University", shortName: "NSU", type: "UNIVERSITY", area: "bashundhara" },
   { slug: "iub", name: "Independent University, Bangladesh", shortName: "IUB", type: "UNIVERSITY", area: "bashundhara" },
+  { slug: "aiub", name: "American International University-Bangladesh", shortName: "AIUB", type: "UNIVERSITY", area: "kuratoli" },
 ];

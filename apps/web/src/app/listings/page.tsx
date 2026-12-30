@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SearchX } from "lucide-react";
 import { LISTING_TYPE_LABELS, listingSearchSchema, type ListingCardDTO } from "@bachelornest/shared";
-import { api } from "@/lib/api";
+import { getCurrentUser } from "@/lib/auth";
+import { viewerApi } from "@/lib/server-api";
 import { formatNumber } from "@/lib/utils";
 import { getAmenities, getAreas, getLandmarks } from "@/lib/reference-data";
 import { fmt } from "@/i18n/dictionaries";
@@ -31,7 +32,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 
 export default async function ListingsPage({ searchParams }: Props) {
   const sp = await searchParams;
-  const { t, locale } = await getI18n();
+  const [{ t, locale }, user] = await Promise.all([getI18n(), getCurrentUser()]);
   const parsed = listingSearchSchema.safeParse(sp);
   const query = parsed.success ? parsed.data : listingSearchSchema.parse({});
 
@@ -47,11 +48,11 @@ export default async function ListingsPage({ searchParams }: Props) {
     getAreas().catch(() => []),
     getAmenities().catch(() => []),
     getLandmarks().catch(() => []),
-    api<ListingCardDTO[]>(`/listings?${apiParams}`, { cache: "no-store" }).catch(() => null),
+    viewerApi<ListingCardDTO[]>(`/listings?${apiParams}`, { cache: "no-store" }).catch(() => null),
   ]);
 
   const total = result?.meta?.total ?? 0;
-  const filters = <FilterSidebar areas={areas} amenities={amenities} landmarks={landmarks} current={query} t={t} locale={locale} />;
+  const filters = <FilterSidebar areas={areas} amenities={amenities} landmarks={landmarks} current={query} showGender={!!user} t={t} locale={locale} />;
 
   return (
     <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:py-10 lg:grid-cols-[280px_1fr] lg:gap-8">

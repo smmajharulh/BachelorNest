@@ -4,6 +4,7 @@ import {
   genderGate,
   isStaff,
   type CreateListingInput,
+  type DraftListingInput,
   type GenderGate,
   type GenderPref,
   type ListingSearchQuery,
@@ -16,6 +17,7 @@ import { deleteImages } from "../../lib/storage/index.js";
 import type { AuthUser } from "../../middleware/auth.js";
 import { ApiError } from "../../utils/ApiError.js";
 import { paginationMeta } from "../../utils/response.js";
+import { recordView } from "../analytics/analytics.service.js";
 import { cardInclude, detailInclude, toCard, toDetail } from "./listings.mapper.js";
 import { hasContactAccess } from "../payments/payments.service.js";
 import { getSettings } from "../settings/settings.service.js";
@@ -41,7 +43,8 @@ function publicWhere(): Prisma.ListingWhereInput {
 
 // ───────────────────────── Search
 
-export async function search(q: ListingSearchQuery) {
+/** Signed-out visitors don't see which gender an ad is for, so they can't filter by it either. */
+export async function search(q: ListingSearchQuery, viewer?: AuthUser) {
   const and: Prisma.ListingWhereInput[] = [publicWhere()];
 
   if (q.area) {
@@ -55,7 +58,7 @@ export async function search(q: ListingSearchQuery) {
   if (q.near) and.push({ landmarks: { some: { landmark: { slug: q.near } } } });
   if (q.type) and.push({ type: q.type });
   // "Male" search also shows listings open to anyone.
-  if (q.gender && q.gender !== "ANY") and.push({ genderPref: { in: [q.gender, "ANY"] } });
+  if (viewer && q.gender && q.gender !== "ANY") and.push({ genderPref: { in: [q.gender, "ANY"] } });
   if (q.tenant && q.tenant !== "ANY") and.push({ tenantPref: { in: [q.tenant, "ANY"] } });
   if (q.minRent !== undefined || q.maxRent !== undefined) {
     and.push({ rent: { gte: q.minRent, lte: q.maxRent } });
@@ -83,12 +86,14 @@ export async function search(q: ListingSearchQuery) {
     }),
   ]);
 
-  return { items: rows.map(toCard), meta: paginationMeta(q.page, q.limit, total) };
+  const items = rows.map((r) => (viewer ? toCard(r) : { ...toCard(r), genderPref: null }));
+  return { items, meta: paginationMeta(q.page, q.limit, total) };
 }
 
 // ───────────────────────── Read
 
-export async function getBySlug(slug: string, viewer?: AuthUser) {
+/** `countView: false` is for reads that aren't a visit, like the web app fetching an ad's page title. */
+export async function getBySlug(slug: string, viewer?: AuthUser, countView = true) {
   const listing = await prisma.listing.findUnique({ where: { slug }, include: detailInclude });
   if (!listing) throw ApiError.notFound("Listing not found");
 
@@ -97,6 +102,10 @@ export async function getBySlug(slug: string, viewer?: AuthUser) {
   const publiclyVisible = listing.status === "ACTIVE" || listing.status === "RENTED";
   if (!publiclyVisible && !isOwner && !isAdmin) throw ApiError.notFound("Listing not found");
 
+  // An ad for the other gender can't be opened at all (the web app shows a notice instead).
+  const access = await viewerContactRules(listing.genderPref, viewer, isOwner);
+  if (access.genderGate === "MISMATCH") throw genderMismatchError(listing.genderPref);
+
   const isFavorite = viewer
     ? !!(await prisma.favorite.findUnique({
         where: { userId_listingId: { userId: viewer.id, listingId: listing.id } },
@@ -104,16 +113,20 @@ export async function getBySlug(slug: string, viewer?: AuthUser) {
       }))
     : false;
 
-  if (!isOwner && listing.status === "ACTIVE") {
+  if (countView && !isOwner && listing.status === "ACTIVE") {
     // Fire-and-forget; a lost view count is not worth failing the request.
-    void prisma.listing
-      .update({ where: { id: listing.id }, data: { viewCount: { increment: 1 } } })
-      .catch(() => {});
+    void recordView(listing.id).catch(() => {});
   }
 
   const canContact = isOwner || (await hasContactAccess(viewer));
-  const access = await viewerContactRules(listing.genderPref, viewer, isOwner);
   return toDetail(listing, { loggedIn: !!viewer, canContact, isOwner, isFavorite, ...access });
+}
+
+/** 403 carrying which gender the ad is for, so the web app can explain it. */
+export function genderMismatchError(adPref: GenderPref) {
+  return new ApiError(403, `This ad is for ${adPref === "MALE" ? "male" : "female"} tenants only.`, "GENDER_MISMATCH", {
+    genderMismatch: adPref,
+  });
 }
 
 /**
@@ -121,6 +134,7 @@ export async function getBySlug(slug: string, viewer?: AuthUser) {
  * Owners and staff are exempt; visitors who aren't logged in get the public view (no contact details anyway)
  * and meet the rules once they sign in.
  *  - genderGate: "Male only" / "Female only" ads need a matching gender (see genderGate in shared).
+ *    A mismatch also blocks opening the ad (getBySlug).
  *  - idCardRequired: tenants must add their occupation and a university / job ID card photo first.
  */
 export async function viewerContactRules(
@@ -203,37 +217,109 @@ async function resolveOnBehalfOwner(onBehalf: NonNullable<CreateListingInput["on
   return user.id;
 }
 
+/** Where a newly submitted ad starts. */
+async function submittedStatus(isAdmin: boolean) {
+  // Admin-posted ads skip the review queue.
+  if (isAdmin) {
+    const now = new Date();
+    return { status: "ACTIVE" as const, publishedAt: now, expiresAt: new Date(now.getTime() + LIMITS.LISTING_EXPIRY_DAYS * DAY) };
+  }
+  // With fees on, a landlord's ad waits for its payment before it goes to review.
+  return { status: (await getSettings()).feesEnabled ? ("AWAITING_PAYMENT" as const) : ("PENDING" as const) };
+}
+
 export async function create(user: AuthUser, input: CreateListingInput) {
   await assertReferencesExist(input);
   const { amenityIds, landmarkIds, onBehalf, ...fields } = input;
   if (!canPostAds(user.role)) {
     throw ApiError.forbidden(
-      "Tenant accounts can't post ads. If you have a place to let, switch your account to Landlord in your profile.",
+      "Tenant accounts can't post ads. If you have a place to let, switch to LL (Landlord) at the top of the page.",
     );
   }
   const isAdmin = isStaff(user.role);
   if (onBehalf && !isAdmin) throw ApiError.forbidden("Only admins can post for another person");
 
   const ownerId = onBehalf ? await resolveOnBehalfOwner(onBehalf) : user.id;
-  const now = new Date();
-  // With fees on, a landlord's ad waits for its payment before it goes to review.
-  const needsPayment = !isAdmin && (await getSettings()).feesEnabled;
-
   const listing = await prisma.listing.create({
     data: {
       ...fields,
       slug: slugify(input.title),
       ownerId,
-      // Admin-posted ads skip the review queue.
-      ...(isAdmin
-        ? { status: "ACTIVE" as const, publishedAt: now, expiresAt: new Date(now.getTime() + LIMITS.LISTING_EXPIRY_DAYS * DAY) }
-        : { status: needsPayment ? ("AWAITING_PAYMENT" as const) : ("PENDING" as const) }),
+      ...(await submittedStatus(isAdmin)),
       amenities: { create: [...new Set(amenityIds)].map((amenityId) => ({ amenityId })) },
       landmarks: { create: [...new Set(landmarkIds)].map((landmarkId) => ({ landmarkId })) },
     },
     select: { id: true, slug: true, status: true },
   });
   return listing;
+}
+
+// ───────────────────────── Drafts (only their owner can see or change them)
+
+/** Every field of the form, with cleared ones emptied (undefined would keep the old value). */
+function draftFields(input: DraftListingInput) {
+  const { amenityIds: _a, landmarkIds: _l, ...f } = input;
+  return {
+    ...f,
+    rent: f.rent ?? 0,
+    areaId: f.areaId ?? null,
+    availableFrom: f.availableFrom ?? new Date(),
+    deposit: f.deposit ?? null,
+    serviceCharge: f.serviceCharge ?? null,
+    lat: f.lat ?? null,
+    lng: f.lng ?? null,
+    totalSeats: f.totalSeats ?? null,
+    availableSeats: f.availableSeats ?? null,
+    bedrooms: f.bedrooms ?? null,
+    bathrooms: f.bathrooms ?? null,
+    floor: f.floor ?? null,
+  };
+}
+
+const tagRows = (input: Pick<DraftListingInput, "amenityIds" | "landmarkIds">) => ({
+  amenities: { create: [...new Set(input.amenityIds)].map((amenityId) => ({ amenityId })) },
+  landmarks: { create: [...new Set(input.landmarkIds)].map((landmarkId) => ({ landmarkId })) },
+});
+
+async function assertOwnDraft(id: string, user: AuthUser) {
+  const l = await prisma.listing.findUnique({ where: { id }, select: { ownerId: true, status: true } });
+  if (!l || l.ownerId !== user.id) throw ApiError.notFound("Draft not found");
+  if (l.status !== "DRAFT") throw ApiError.conflict("This ad was already submitted.");
+}
+
+/** Overwrites the draft. `status: "DRAFT"` in the where stops a double click from submitting it twice. */
+async function writeDraft(id: string, input: DraftListingInput, extra: Prisma.ListingUncheckedUpdateManyInput = {}) {
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.listing.updateMany({ where: { id, status: "DRAFT" }, data: { ...draftFields(input), ...extra } });
+    if (!count) throw ApiError.conflict("This ad was already submitted.");
+    await tx.listingAmenity.deleteMany({ where: { listingId: id } });
+    await tx.listingLandmark.deleteMany({ where: { listingId: id } });
+    await tx.listing.update({ where: { id }, data: tagRows(input) });
+  });
+  return prisma.listing.findUniqueOrThrow({ where: { id }, select: { id: true, slug: true, status: true } });
+}
+
+export async function createDraft(user: AuthUser, input: DraftListingInput) {
+  await assertReferencesExist(input);
+  return prisma.listing.create({
+    data: { ...draftFields(input), slug: slugify(input.title), ownerId: user.id, status: "DRAFT", ...tagRows(input) },
+    select: { id: true, slug: true, status: true },
+  });
+}
+
+export async function updateDraft(id: string, user: AuthUser, input: DraftListingInput) {
+  await assertOwnDraft(id, user);
+  await assertReferencesExist(input);
+  return writeDraft(id, input);
+}
+
+/** Submits a finished draft: from here on it is treated like any newly posted ad. */
+export async function submitDraft(id: string, user: AuthUser, input: CreateListingInput) {
+  await assertOwnDraft(id, user);
+  await assertReferencesExist(input);
+  const { onBehalf: _onBehalf, ...fields } = input;
+  // The link gets the final title, and the review queue sorts by when the ad was submitted.
+  return writeDraft(id, fields, { slug: slugify(input.title), createdAt: new Date(), ...(await submittedStatus(isStaff(user.role))) });
 }
 
 export async function update(id: string, user: AuthUser, input: UpdateListingInput) {
@@ -284,6 +370,9 @@ export async function ownerAction(id: string, user: AuthUser, action: "MARK_RENT
   });
   if (!l) throw ApiError.notFound("Listing not found");
   assertCanManage(l.ownerId, user);
+  if (l.status === "ARCHIVED") {
+    throw ApiError.forbidden("This ad was archived by our team. Ask for permission to repost it.");
+  }
 
   if (action === "MARK_RENTED") {
     if (l.status !== "ACTIVE") throw ApiError.badRequest("Only active listings can be marked as rented");
@@ -310,13 +399,30 @@ export async function ownerAction(id: string, user: AuthUser, action: "MARK_RENT
   });
 }
 
+/** The owner of an archived ad asks an admin to let it go live again. One open request at a time. */
+export async function requestRepost(id: string, user: AuthUser, message: string) {
+  const { count } = await prisma.listing.updateMany({
+    where: { id, ownerId: user.id, status: "ARCHIVED", repostRequestedAt: null },
+    data: { repostRequestedAt: new Date(), repostMessage: message, repostDeclineReason: null },
+  });
+  if (count) return { requested: true };
+
+  const l = await prisma.listing.findUnique({ where: { id }, select: { ownerId: true, status: true } });
+  if (!l || l.ownerId !== user.id) throw ApiError.notFound("Listing not found");
+  throw ApiError.conflict(
+    l.status === "ARCHIVED" ? "You already asked. Our team will answer soon." : "This ad isn't archived.",
+  );
+}
+
 export async function remove(id: string, user: AuthUser) {
   const l = await prisma.listing.findUnique({
     where: { id },
-    select: { ownerId: true, images: { select: { publicId: true, storage: true } } },
+    select: { ownerId: true, status: true, images: { select: { publicId: true, storage: true } } },
   });
   if (!l) throw ApiError.notFound("Listing not found");
   assertCanManage(l.ownerId, user);
+  // Deleting it would remove the record and let the owner post the same ad again without asking.
+  if (l.status === "ARCHIVED" && !isStaff(user.role)) throw ApiError.forbidden("Archived ads can only be deleted by an admin.");
 
   await prisma.listing.delete({ where: { id } });
   await deleteImages(l.images);

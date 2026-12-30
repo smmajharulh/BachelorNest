@@ -43,11 +43,11 @@ export function landingFaqs({
         q: `${place}-এ ব্যাচেলর বাসা ভাড়া কত?`,
         a: stats
           ? `${today} পর্যন্ত BachelorNest-এ ${place}-এর সর্বশেষ ${num(stats.sample)}টি বিজ্ঞাপনে মাসিক ভাড়া ${bdt(stats.min)} থেকে ${bdt(stats.max)}, মাঝামাঝি ${bdt(stats.median)}। সিট সাধারণত রুম বা ফ্ল্যাটের চেয়ে কম ভাড়ার।`
-          : `এই মুহূর্তে ${place}-এ কোনো লাইভ বিজ্ঞাপন নেই। আশেপাশের ব্লকগুলো দেখুন — নতুন বিজ্ঞাপন প্রতিদিন আসে।`,
+          : `এই মুহূর্তে ${place}-এ কোনো লাইভ বিজ্ঞাপন নেই। আশেপাশের এলাকাগুলো দেখুন — নতুন বিজ্ঞাপন প্রতিদিন আসে।`,
       },
       {
         q: `${place}-এ কি ব্যাচেলরদের বাসা ভাড়া দেওয়া হয়?`,
-        a: `হ্যাঁ। BachelorNest-এর প্রতিটি বিজ্ঞাপন ব্যাচেলরদের জন্য — ছাত্র ও চাকরিজীবী। ${place}-এ এখন ${num(total)}টি লাইভ বিজ্ঞাপন আছে; ছেলে/মেয়ে, বাজেট ও সুবিধা অনুযায়ী ফিল্টার করা যায়।`,
+        a: `হ্যাঁ। BachelorNest-এর প্রতিটি বিজ্ঞাপন ব্যাচেলরদের জন্য — ছাত্র ও চাকরিজীবী। ${place}-এ এখন ${num(total)}টি লাইভ বিজ্ঞাপন আছে; বাজেট ও সুবিধা অনুযায়ী ফিল্টার করা যায়।`,
       },
       {
         q: "বাড়িওয়ালার সাথে কীভাবে যোগাযোগ করব?",
@@ -67,11 +67,11 @@ export function landingFaqs({
       q: `How much is bachelor rent in ${place}?`,
       a: stats
         ? `As of ${today}, the latest ${stats.sample} live ads in ${place} on BachelorNest ask ${bdt(stats.min)} to ${bdt(stats.max)} per month, with a median of ${bdt(stats.median)}. Seats are usually cheaper than rooms or flats.`
-        : `There are no live ads in ${place} right now. Check the nearby blocks — new ads arrive every day.`,
+        : `There are no live ads in ${place} right now. Check the nearby areas — new ads arrive every day.`,
     },
     {
       q: `Can bachelors rent in ${place}?`,
-      a: `Yes. Every ad on BachelorNest is open to bachelors — students and job holders. ${place} has ${total} live ad${total === 1 ? "" : "s"} right now, filterable by male/female, budget and amenities.`,
+      a: `Yes. Every ad on BachelorNest is open to bachelors — students and job holders. ${place} has ${total} live ad${total === 1 ? "" : "s"} right now, filterable by budget and amenities.`,
     },
     {
       q: "How do I contact the landlord?",

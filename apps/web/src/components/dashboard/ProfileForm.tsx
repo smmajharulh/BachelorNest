@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GENDERS, GENDER_LABELS, LANDMARKS, OCCUPATIONS, OCCUPATION_LABELS, isStaff, type Gender, type MeDTO, type Occupation } from "@bachelornest/shared";
 import { AvatarUpload, IdCardUpload } from "./ProfileImages";
@@ -20,7 +21,10 @@ export function ProfileForm({ user, adminUserId }: { user: MeDTO; adminUserId?: 
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email ?? "");
   const [bio, setBio] = useState(user.bio ?? "");
-  const [role, setRole] = useState<"TENANT" | "LANDLORD">(user.role === "TENANT" ? "TENANT" : "LANDLORD");
+  // Only admins change the account type here; users switch their own with LL/TN in the navbar.
+  const [adminRole, setAdminRole] = useState<"TENANT" | "LANDLORD">(user.role === "TENANT" ? "TENANT" : "LANDLORD");
+  const canEditRole = isAdmin && !isStaff(user.role);
+  const role = canEditRole ? adminRole : user.role;
   const [occupation, setOccupation] = useState<Occupation | "">(user.occupation ?? "");
   const [gender, setGender] = useState<Gender | "">(user.gender ?? "");
   const [university, setUniversity] = useState(user.university ?? "");
@@ -31,8 +35,8 @@ export function ProfileForm({ user, adminUserId }: { user: MeDTO; adminUserId?: 
   const [msg, setMsg] = useState<{ kind: "success" | "error"; text: string }>();
   const [saving, setSaving] = useState(false);
 
-  // Shown to tenants (or anyone switching to "Find a place"); staff and landlords don't need it.
-  const showTenantDetails = !isStaff(user.role) && role === "TENANT";
+  // Only tenants need these.
+  const showTenantDetails = role === "TENANT";
   const universities = LANDMARKS.filter((l) => l.type === "UNIVERSITY").map((l) => l.name);
 
   async function onSubmit(e: React.FormEvent) {
@@ -47,7 +51,7 @@ export function ProfileForm({ user, adminUserId }: { user: MeDTO; adminUserId?: 
           name,
           email,
           bio,
-          ...(!isStaff(user.role) ? { role } : {}),
+          ...(canEditRole ? { role: adminRole } : {}),
           gender,
           occupation,
           university,
@@ -77,7 +81,7 @@ export function ProfileForm({ user, adminUserId }: { user: MeDTO; adminUserId?: 
           <input id="phone" type="tel" inputMode="tel" className={inputClass} value={phone} onChange={(e) => setPhone(e.target.value)} required />
         </Field>
       ) : (
-        <Field label="Mobile number" htmlFor="phone" hint="Used for login. Contact support to change it.">
+        <Field label="Mobile number" htmlFor="phone" hint={<>Used for login. <Link href="/contact?type=phone" className="font-medium text-brand-700 underline underline-offset-2 dark:text-brand-200">Ask us to change it</Link></>}>
           <input id="phone" className={inputClass} value={user.phone} disabled />
         </Field>
       )}
@@ -90,11 +94,11 @@ export function ProfileForm({ user, adminUserId }: { user: MeDTO; adminUserId?: 
       <Field label={isAdmin ? "About (optional)" : "About you (optional)"} htmlFor="bio" hint={`Shown to people who view ${isAdmin ? "their" : "your"} ads.`}>
         <textarea id="bio" rows={3} maxLength={500} className={inputClass} value={bio} onChange={(e) => setBio(e.target.value)} />
       </Field>
-      {!isStaff(user.role) && (
-        <Field label={isAdmin ? "Account type" : "I mainly use BachelorNest to…"} htmlFor="role">
-          <select id="role" className={inputClass} value={role} onChange={(e) => setRole(e.target.value as "TENANT" | "LANDLORD")}>
-            <option value="TENANT">{isAdmin ? "Tenant — finds a place" : "Find a place"}</option>
-            <option value="LANDLORD">{isAdmin ? "Landlord — posts to-let ads" : "Post to-let ads"}</option>
+      {canEditRole && (
+        <Field label="Account type" htmlFor="role">
+          <select id="role" className={inputClass} value={adminRole} onChange={(e) => setAdminRole(e.target.value as "TENANT" | "LANDLORD")}>
+            <option value="TENANT">Tenant — finds a place</option>
+            <option value="LANDLORD">Landlord — posts to-let ads</option>
           </select>
         </Field>
       )}

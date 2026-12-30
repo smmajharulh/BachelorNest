@@ -5,6 +5,11 @@ import { Footer } from "@/components/layout/Footer";
 import { I18nProvider } from "@/i18n/client";
 import { Analytics } from "@/components/analytics/Analytics";
 import { getLocale } from "@/i18n/server";
+import { FavoritesProvider } from "@/components/listings/FavoritesProvider";
+import { MismatchAlertProvider } from "@/components/listings/MismatchAlertProvider";
+import { isStaff } from "@bachelornest/shared";
+import { getCurrentUser, getSavedIds, getSessionRemainingMs } from "@/lib/auth";
+import { SessionTimer } from "@/components/auth/SessionTimer";
 import { DEFAULT_DESCRIPTION, SERVICE_AREA, SITE_NAME, SITE_URL, siteJsonLd } from "@/lib/seo";
 import { JsonLd } from "@/components/seo/JsonLd";
 import "./globals.css";
@@ -28,9 +33,9 @@ export const metadata: Metadata = {
     "bachelor to-let Bashundhara",
     "seat rent Bashundhara",
     "room rent Bashundhara R/A",
-    "sublet Bashundhara",
     "mess seat near NSU",
     "bachelor flat near IUB",
+    "student seat near AIUB",
     "বসুন্ধরা ব্যাচেলর বাসা ভাড়া",
     "বসুন্ধরা সিট ভাড়া",
   ],
@@ -60,20 +65,26 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#138663",
+  themeColor: "#0567cc",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const locale = await getLocale();
+  const [locale, savedIds, user, sessionMs] = await Promise.all([getLocale(), getSavedIds(), getCurrentUser(), getSessionRemainingMs()]);
+  const viewer = user && !isStaff(user.role) ? { id: user.id, gender: user.gender } : null;
   return (
     <html lang={locale} className={`${inter.variable} ${hindSiliguri.variable}`}>
       <body className={`flex min-h-dvh flex-col antialiased ${locale === "bn" ? "font-bangla" : "font-sans"}`}>
         <I18nProvider locale={locale}>
           <JsonLd data={siteJsonLd()} />
           <Navbar />
-          <main className="flex-1">{children}</main>
+          <FavoritesProvider savedIds={savedIds}>
+            <MismatchAlertProvider viewer={viewer}>
+              <main className="flex-1">{children}</main>
+            </MismatchAlertProvider>
+          </FavoritesProvider>
           <Footer />
           <Analytics />
+          {sessionMs !== null && <SessionTimer remainingMs={sessionMs} />}
         </I18nProvider>
       </body>
     </html>

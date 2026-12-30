@@ -12,20 +12,23 @@ import { ApiError } from "../../utils/ApiError.js";
 import { paginationMeta } from "../../utils/response.js";
 import type { AuthUser } from "../../middleware/auth.js";
 import { applyProfileUpdate, publicUserSelect, removeAvatar, removeIdCard } from "../users/users.service.js";
+import { getSettings } from "../settings/settings.service.js";
 import { cardInclude, toCard } from "../listings/listings.mapper.js";
 
 export async function stats(): Promise<AdminStatsDTO> {
-  const [users, newUsers, grouped, openReports, pendingPayments] = await Promise.all([
+  const [users, newUsers, grouped, openReports, pendingPayments, openSupport, repostRequests] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({ where: { createdAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60_000) } } }),
     prisma.listing.groupBy({ by: ["status"], _count: { _all: true } }),
     prisma.report.count({ where: { status: "OPEN" } }),
     prisma.payment.count({ where: { status: "PENDING" } }),
+    prisma.supportRequest.count({ where: { type: "PROBLEM", status: "OPEN" } }),
+    prisma.listing.count({ where: { status: "ARCHIVED", repostRequestedAt: { not: null } } }),
   ]);
 
   const listings = Object.fromEntries(LISTING_STATUSES.map((s) => [s, 0])) as Record<ListingStatus, number>;
   for (const g of grouped) listings[g.status] = g._count._all;
-  return { users, newUsersLast7Days: newUsers, listings, openReports, pendingPayments };
+  return { users, newUsersLast7Days: newUsers, listings, openReports, pendingPayments, openSupport, repostRequests };
 }
 
 export async function listListings(status: ListingStatus, page: number, limit: number) {
@@ -35,7 +38,10 @@ export async function listListings(status: ListingStatus, page: number, limit: n
     prisma.listing.findMany({
       where,
       include: { ...cardInclude, owner: { select: { id: true, name: true, phone: true, createdAt: true } } },
-      orderBy: { createdAt: status === "PENDING" ? "asc" : "desc" }, // oldest pending first
+      orderBy:
+        status === "ARCHIVED"
+          ? [{ repostRequestedAt: "desc" }, { archivedAt: "desc" }] // ads waiting for an answer come first
+          : { createdAt: status === "PENDING" ? "asc" : "desc" }, // oldest pending first
       skip: (page - 1) * limit,
       take: limit,
     }),
@@ -46,9 +52,80 @@ export async function listListings(status: ListingStatus, page: number, limit: n
   };
 }
 
-export async function moderate(id: string, input: ModerateListingInput) {
-  const l = await prisma.listing.findUnique({ where: { id }, select: { publishedAt: true } });
+const NOT_ARCHIVED = {
+  archivedAt: null,
+  archivedById: null,
+  archiveReason: null,
+  repostRequestedAt: null,
+  repostMessage: null,
+  repostDeclineReason: null,
+};
+
+/**
+ * Puts an archived ad back. Time that was already paid for (or is still running) is kept; otherwise the ad
+ * follows the usual repost rule: 30 new days, after a payment when fees are on.
+ */
+async function restoreArchived(id: string) {
+  const l = await prisma.listing.findUniqueOrThrow({
+    where: { id },
+    select: { publishedAt: true, expiresAt: true, owner: { select: { role: true } } },
+  });
+  const now = new Date();
+  const running = !!l.publishedAt && !!l.expiresAt && l.expiresAt > now;
+  const mustPay =
+    !running &&
+    !isStaff(l.owner.role) &&
+    (await getSettings()).feesEnabled &&
+    // A first posting that was paid before the ad was archived doesn't pay again.
+    (!!l.publishedAt || !(await prisma.payment.count({ where: { listingId: id, purpose: "AD_POST", status: "SUCCESS" } })));
+
+  const { count } = await prisma.listing.updateMany({
+    where: { id, status: "ARCHIVED" },
+    data: {
+      ...NOT_ARCHIVED,
+      rejectionReason: null,
+      ...(mustPay
+        ? // Approved already, so the ad goes live as soon as its payment is confirmed.
+          { status: "AWAITING_PAYMENT", publishedAt: l.publishedAt ?? now }
+        : {
+            status: "ACTIVE",
+            publishedAt: l.publishedAt ?? now,
+            expiresAt: running ? l.expiresAt : new Date(now.getTime() + LIMITS.LISTING_EXPIRY_DAYS * 24 * 60 * 60_000),
+          }),
+    },
+  });
+  if (!count) throw ApiError.conflict("This ad is no longer archived.");
+  return prisma.listing.findUniqueOrThrow({ where: { id }, select: { id: true, status: true } });
+}
+
+export async function moderate(adminId: string, id: string, input: ModerateListingInput) {
+  const l = await prisma.listing.findUnique({ where: { id }, select: { publishedAt: true, status: true } });
   if (!l) throw ApiError.notFound("Listing not found");
+  if (l.status === "DRAFT") throw ApiError.badRequest("This ad is still a draft. Its owner has to submit it first.");
+
+  if (input.action === "ARCHIVE") {
+    const { count } = await prisma.listing.updateMany({
+      where: { id, status: { notIn: ["ARCHIVED", "DRAFT"] } },
+      data: { ...NOT_ARCHIVED, status: "ARCHIVED", archivedAt: new Date(), archivedById: adminId, archiveReason: input.reason },
+    });
+    if (!count) throw ApiError.conflict("This ad is already archived.");
+    return { id, status: "ARCHIVED" as const };
+  }
+
+  if (input.action === "DECLINE_REPOST") {
+    const { count } = await prisma.listing.updateMany({
+      where: { id, status: "ARCHIVED", repostRequestedAt: { not: null } },
+      data: { repostRequestedAt: null, repostDeclineReason: input.reason },
+    });
+    if (!count) throw ApiError.conflict("There is no open repost request for this ad.");
+    return { id, status: "ARCHIVED" as const };
+  }
+
+  if (l.status === "ARCHIVED") {
+    if (input.action === "APPROVE") return restoreArchived(id);
+    // Rejecting would let the owner send it back to review without asking.
+    throw ApiError.badRequest("This ad is archived. Put it back first, or leave it archived.");
+  }
 
   if (input.action === "APPROVE") {
     return prisma.listing.update({

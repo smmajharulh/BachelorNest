@@ -1,5 +1,5 @@
 /**
- * One-off: shrink the site to Bashundhara R/A (Blocks A–N).
+ * One-off: shrink the site to the areas in DHAKA_AREAS (Bashundhara R/A and around it).
  *   1. run the seed first so the new areas exist:  npm run db:seed -w @bachelornest/api
  *   2. npm run bashundhara-only -w @bachelornest/api
  *

@@ -16,8 +16,8 @@ export async function GET() {
     api<ListingCardDTO[]>("/listings?limit=20", { next: { revalidate: 3600 } }).then((r) => r.data).catch(() => []),
     api<Record<string, number>>("/seo/area-counts", { next: { revalidate: 3600 } }).then((r) => r.data).catch(() => ({}) as Record<string, number>),
   ]);
-  // The top-level area's count already includes its blocks.
-  const totalLive = counts[DHAKA_AREAS[0]!.slug] ?? 0;
+  // A top-level area's count already includes its blocks or neighbourhoods.
+  const totalLive = DHAKA_AREAS.filter((a) => !a.parent).reduce((sum, a) => sum + (counts[a.slug] ?? 0), 0);
 
   const cost = settings.feesEnabled
     ? `Searching is free. Tenants pay ৳${settings.passFeeBdt} for a ${settings.passDays}-day contact pass to see landlords' phone numbers and addresses. Landlords pay ৳${settings.adFeeBdt} per ad (live 30 days). Payment by bKash or Nagad. No broker fee.`
@@ -30,8 +30,8 @@ export async function GET() {
     "",
     "## Key facts",
     "",
-    `- Area: ${SERVICE_AREA.name}, ${SERVICE_AREA.city} ${SERVICE_AREA.postalCode}, Bangladesh (Blocks A to N), near North South University (NSU) and Independent University, Bangladesh (IUB).`,
-    "- Listing types: mess seats, rooms, sublets and flats for bachelor students and job holders, male and female.",
+    `- Area: ${SERVICE_AREA.name}, ${SERVICE_AREA.city} ${SERVICE_AREA.postalCode}, Bangladesh (all blocks) and nearby areas such as Kuril, Kuratoli, Vatara and Nikunja, near North South University (NSU), Independent University, Bangladesh (IUB) and American International University-Bangladesh (AIUB).`,
+    "- Listing types: mess seats, rooms and flats for bachelor students and job holders, male and female.",
     `- Cost: ${cost}`,
     "- Every ad is reviewed by the BachelorNest team before it goes live; ads expire after 30 days unless renewed.",
     "- Sign-in: Google account. Languages: English and Bangla.",
@@ -39,11 +39,11 @@ export async function GET() {
     "",
     "## Main pages",
     "",
-    `- [Search all ads](${absoluteUrl("/listings")}): filter by block, type, budget, male/female and amenities`,
+    `- [Search all ads](${absoluteUrl("/listings")}): filter by area or block, type, budget and amenities (male/female after logging in)`,
     `- [About](${absoluteUrl("/about")}): what BachelorNest is and how it works`,
     `- [Safety tips](${absoluteUrl("/safety-tips")}): how to avoid to-let scams in Dhaka`,
     "",
-    "## Rentals by block",
+    "## Rentals by area",
     "",
     ...DHAKA_AREAS.map((a) => `- [${a.name}](${absoluteUrl(`/rent/${a.slug}`)}): ${counts[a.slug] ?? 0} live ads`),
     "",

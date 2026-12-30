@@ -7,7 +7,7 @@ import { Prose } from "@/components/common/Prose";
 
 export const metadata: Metadata = {
   title: "About BachelorNest",
-  description: "BachelorNest is a rental website for bachelors in Bashundhara R/A, Dhaka (Blocks A–N): seats, rooms, sublets and flats for students and job holders, near NSU and IUB.",
+  description: "BachelorNest is a rental website for bachelors in Bashundhara R/A, Dhaka and the areas around it: seats, rooms and flats for students and job holders, near NSU, IUB and AIUB.",
   alternates: { canonical: "/about" },
 };
 
@@ -21,11 +21,11 @@ export default async function AboutPage() {
     return (
       <Prose title="BachelorNest সম্পর্কে">
         <p className="text-lg text-muted">ঢাকায় ব্যাচেলর হিসেবে বাসা খোঁজা কঠিন। অনেক বাড়িওয়ালা ব্যাচেলর ভাড়া দেন না, আর যারা দেন তাদের বিজ্ঞাপন ছড়িয়ে থাকে দেয়ালের টু-লেট নোটিশ আর ফেসবুক গ্রুপে।</p>
-        <p>BachelorNest হলো বসুন্ধরা আবাসিক এলাকা (ব্লক A–N), ঢাকার ব্যাচেলরদের জন্য ভাড়ার ওয়েবসাইট: ছাত্র ও চাকরিজীবীদের জন্য সিট, রুম, সাবলেট ও ফ্ল্যাট — ব্লক, বাজেট, ছেলে/মেয়ে এবং NSU ও IUB-এর কাছাকাছি অনুযায়ী খোঁজা যায়।</p>
+        <p>BachelorNest হলো বসুন্ধরা আবাসিক এলাকা ও এর আশেপাশের ব্যাচেলরদের জন্য ভাড়ার ওয়েবসাইট: ছাত্র ও চাকরিজীবীদের জন্য সিট, রুম ও ফ্ল্যাট — ব্লক, বাজেট এবং NSU, IUB ও AIUB-এর কাছাকাছি অনুযায়ী খোঁজা যায়।</p>
         <h2>এক নজরে</h2>
         <ul>
-          <li><strong>এলাকা:</strong> বসুন্ধরা আ/এ, ঢাকা ১২২৯ — ব্লক A থেকে N।</li>
-          <li><strong>বিজ্ঞাপনের ধরন:</strong> মেস সিট, রুম, সাবলেট ও ফ্ল্যাট।</li>
+          <li><strong>এলাকা:</strong> বসুন্ধরা আ/এ, ঢাকা ১২২৯ (সব ব্লক), এবং কুড়িল, কুড়াতলী, ভাটারা ও নিকুঞ্জের মতো আশেপাশের এলাকা।</li>
+          <li><strong>বিজ্ঞাপনের ধরন:</strong> মেস সিট, রুম ও ফ্ল্যাট।</li>
           <li><strong>কাদের জন্য:</strong> ছাত্র ও চাকরিজীবী ব্যাচেলর, ছেলে ও মেয়ে।</li>
           <li>
             <strong>খরচ:</strong>{" "}
@@ -49,11 +49,11 @@ export default async function AboutPage() {
   return (
     <Prose title="About BachelorNest">
       <p className="text-lg text-muted">Finding a place to live in Dhaka as a bachelor is hard. Many landlords won&apos;t rent to bachelors, and the ones who do are scattered across wall posters and Facebook groups.</p>
-      <p>BachelorNest is a rental website for bachelors in Bashundhara Residential Area (Blocks A–N), Dhaka: seats, rooms, sublets and flats for students and job holders, searchable by block, budget, male/female and distance to NSU and IUB.</p>
+      <p>BachelorNest is a rental website for bachelors in Bashundhara Residential Area, Dhaka and the neighbourhoods around it: seats, rooms and flats for students and job holders, searchable by area or block, budget and distance to NSU, IUB and AIUB.</p>
       <h2>At a glance</h2>
       <ul>
-        <li><strong>Area covered:</strong> Bashundhara R/A, Dhaka 1229 — Blocks A to N.</li>
-        <li><strong>Listing types:</strong> mess seats, rooms, sublets and flats.</li>
+        <li><strong>Area covered:</strong> Bashundhara R/A, Dhaka 1229 (all blocks), plus nearby areas such as Kuril, Kuratoli, Vatara and Nikunja.</li>
+        <li><strong>Listing types:</strong> mess seats, rooms and flats.</li>
         <li><strong>Who it&apos;s for:</strong> bachelor students and job holders, male and female.</li>
         <li>
           <strong>Cost:</strong>{" "}

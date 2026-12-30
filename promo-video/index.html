@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="bn">
+<meta charset="utf-8" />
+<title>BachelorNest promo renderer</title>
+<style>
+  @font-face { font-family: Hind; font-weight: 500; src: url(fonts/hind-500-bn.woff2); unicode-range: U+951-952, U+964-965, U+980-9FE, U+200C-200D, U+25CC; }
+  @font-face { font-family: Hind; font-weight: 500; src: url(fonts/hind-500-la.woff2); unicode-range: U+0-FF, U+2000-200B, U+200E-206F; }
+  @font-face { font-family: Hind; font-weight: 700; src: url(fonts/hind-700-bn.woff2); unicode-range: U+951-952, U+964-965, U+980-9FE, U+200C-200D, U+25CC; }
+  @font-face { font-family: Hind; font-weight: 700; src: url(fonts/hind-700-la.woff2); unicode-range: U+0-FF, U+2000-200B, U+200E-206F; }
+  @font-face { font-family: InterV; font-weight: 100 900; src: url(fonts/inter-la.woff2); }
+  body { margin: 0; background: #111; } canvas { max-width: 100vw; max-height: 100vh; }
+</style>
+<canvas id="c"></canvas>
+<script type="module">
+  import { muxMp4 } from "./mp4.js";
+
+  const q = new URLSearchParams(location.search), FPS = 30;
+  // film=friends → the two-friends story; otherwise the main promo
+  const film = q.get("film") ?? "";
+  const scenes = await import(film ? `./${film}.js` : "./scenes.js"), { draw, setVariant } = scenes;
+  const { makeAudio, RATE } = await import(film ? `./${film}-audio.js` : "./audio.js");
+  const [w, h] = { landscape: [1920, 1080], feed: [1080, 1350] }[q.get("size")] ?? [1080, 1920];
+  const variant = q.get("variant") ?? "", tag = variant ? `-${variant}` : ""; setVariant?.(variant); const { DURATION } = scenes;
+  const post = (path, body) => fetch(path, { method: "POST", body });
+  const log = (m) => post("/log", String(m));
+
+  // RGB → limited-range BT.709 I420, done here because Chrome's own choice of range varies between runs.
+  const yuv = new Uint8Array((w * h * 3) / 2);
+  const toI420 = (d) => {
+    const U = w * h, V = U + U / 4; let c = 0;
+    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
+      let r = 0, g = 0, b = 0; const o = y * w + x;
+      for (const k of [o, o + 1, o + w, o + w + 1]) { const i = k * 4, R = d[i], G = d[i + 1], B = d[i + 2]; yuv[k] = 16.5 + 0.18259 * R + 0.61423 * G + 0.06201 * B; r += R; g += G; b += B; }
+      yuv[U + c] = 128.5 + (-0.10064 * r - 0.33857 * g + 0.43922 * b) / 4; yuv[V + c++] = 128.5 + (0.43922 * r - 0.39894 * g - 0.04027 * b) / 4;
+    }
+    return yuv;
+  };
+
+  async function run() {
+    const cv = document.getElementById("c"); cv.width = w; cv.height = h;
+    const ctx = cv.getContext("2d", { alpha: false, willReadFrequently: true });
+    await Promise.all([["500 40px Hind", "কA"], ["700 40px Hind", "কA"], ["800 40px InterV", "A"]].map(([f, s]) => document.fonts.load(f, s)));
+    await scenes.load?.();
+
+    if (q.has("stills")) {
+      for (const t of q.get("stills").split(",").map(Number)) { draw(ctx, w, h, t); await post(`/save?name=${q.get("size")}-${t.toFixed(2)}.jpg`, await new Promise((r) => cv.toBlob(r, "image/jpeg", 0.85))); }
+      return post("/done", "");
+    }
+
+    const frames = Math.round(DURATION * FPS);
+    // --- audio
+    const { L, R, N, peak } = makeAudio(variant); await log(`audio peak ${peak.toFixed(2)}`);
+    const a = { kind: "audio", timescale: RATE, rate: RATE, frameDur: 1024, chunks: [], desc: null }; let fail;
+    const ae = new AudioEncoder({ error: (e) => (fail = e), output: (c, m) => { const d = new Uint8Array(c.byteLength); c.copyTo(d); a.chunks.push({ data: d }); if (m?.decoderConfig?.description) a.desc = new Uint8Array(m.decoderConfig.description.slice(0)); } });
+    ae.configure({ codec: "mp4a.40.2", sampleRate: RATE, numberOfChannels: 2, bitrate: 192000 });
+    for (let i = 0; i < N; i += 4800) { const n = Math.min(4800, N - i), b = new Float32Array(n * 2); b.set(L.subarray(i, i + n)); b.set(R.subarray(i, i + n), n); const d = new AudioData({ format: "f32-planar", sampleRate: RATE, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((i / RATE) * 1e6), data: b }); ae.encode(d); d.close(); }
+    await ae.flush(); if (fail) throw fail;
+    // --- video
+    const v = { kind: "video", timescale: 30000, frameDur: 1000, width: w, height: h, chunks: [], desc: null };
+    const base = { width: w, height: h, framerate: FPS, bitrate: 9_000_000, avc: { format: "avc" }, latencyMode: "quality" };
+    let cfg;
+    for (const codec of ["avc1.640028", "avc1.4d0028", "avc1.42e028"]) for (const hardwareAcceleration of ["prefer-software", "prefer-hardware"]) { if (!cfg && (await VideoEncoder.isConfigSupported({ ...base, codec, hardwareAcceleration })).supported) cfg = { ...base, codec, hardwareAcceleration }; }
+    if (!cfg) throw new Error("no H.264 encoder");
+    await log(`${cfg.codec} ${cfg.hardwareAcceleration}, ${frames} frames`);
+    let cs;
+    const ve = new VideoEncoder({ error: (e) => (fail = e), output: (c, m) => { const d = new Uint8Array(c.byteLength); c.copyTo(d); v.chunks.push({ data: d, key: c.type === "key", ts: c.timestamp }); const dc = m?.decoderConfig; if (dc?.description) { v.desc = new Uint8Array(ArrayBuffer.isView(dc.description) ? dc.description.buffer.slice(0) : dc.description.slice(0)); cs = dc.colorSpace; } } });
+    ve.configure(cfg);
+    for (let i = 0; i < frames; i++) {
+      draw(ctx, w, h, i / FPS);
+      const f = new VideoFrame(toI420(ctx.getImageData(0, 0, w, h).data), { format: "I420", codedWidth: w, codedHeight: h, colorSpace: { matrix: "bt709", primaries: "bt709", transfer: "bt709", fullRange: false }, timestamp: Math.round((i * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
+      ve.encode(f, { keyFrame: i % 60 === 0 }); f.close();
+      while (ve.encodeQueueSize > 4) await new Promise((r) => setTimeout(r, 2));
+      if (fail) throw fail; if (i % 200 === 0) await log(`frame ${i}/${frames}`);
+    }
+    await ve.flush(); if (fail) throw fail;
+    await log(`chunks ${v.chunks.length}, in order ${v.chunks.every((c, i) => !i || c.ts > v.chunks[i - 1].ts)}, colour ${JSON.stringify(cs)}, asc ${a.desc}`);
+    await post(`/save?name=bachelornest-${film || "promo"}${tag}-${q.get("size")}.mp4`, new Blob([muxMp4(v, a)]));
+    await post("/done", "");
+  }
+  run().catch(async (e) => { await log("ERROR " + (e.stack || e)); post("/done", "error"); });
+</script>
+</html>

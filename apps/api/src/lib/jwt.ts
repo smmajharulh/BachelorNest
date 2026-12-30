@@ -9,12 +9,14 @@ export interface AccessPayload {
   role: Role;
 }
 
-export async function signAccessToken(payload: AccessPayload) {
+/** Lasts ACCESS_TOKEN_TTL_MIN, but never past the end of the login session. */
+export async function signAccessToken(payload: AccessPayload, sessionEndsAt?: Date) {
+  const expiresAt = Math.min(Date.now() + env.ACCESS_TOKEN_TTL_MIN * 60_000, sessionEndsAt?.getTime() ?? Infinity);
   return new SignJWT({ role: payload.role })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(payload.sub)
     .setIssuedAt()
-    .setExpirationTime(`${env.ACCESS_TOKEN_TTL_MIN}m`)
+    .setExpirationTime(new Date(expiresAt))
     .sign(accessKey);
 }
 

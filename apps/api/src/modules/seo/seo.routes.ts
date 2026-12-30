@@ -36,7 +36,7 @@ seoRouter.get("/area-counts", async (_req, res) => {
   const byId = new Map(areas.map((a) => [a.id, a]));
   const counts: Record<string, number> = {};
   for (const g of grouped) {
-    const area = byId.get(g.areaId);
+    const area = g.areaId === null ? undefined : byId.get(g.areaId);
     if (!area) continue;
     counts[area.slug] = (counts[area.slug] ?? 0) + g._count._all;
     const parent = area.parentId ? byId.get(area.parentId) : undefined;

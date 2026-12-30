@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, SearchX } from "lucide-react";
 import { LISTING_TYPES, type ListingCardDTO, type ListingType } from "@bachelornest/shared";
-import { api } from "@/lib/api";
+import { viewerApi } from "@/lib/server-api";
 import { cn, formatNumber } from "@/lib/utils";
 import { SITE_URL, TYPE_PLURAL, TYPE_SLUG_OF } from "@/lib/seo";
 import { getSiteSettings } from "@/lib/settings";
@@ -45,7 +45,7 @@ export async function LandingPage({
   /** The place in plain words, for the facts and FAQ ("Bashundhara Block C", "NSU"). */
   placeName: string;
 }) {
-  const result = await api<ListingCardDTO[]>(`/listings?${query}${type ? `&type=${type}` : ""}&limit=12`, {
+  const result = await viewerApi<ListingCardDTO[]>(`/listings?${query}${type ? `&type=${type}` : ""}&limit=12`, {
     next: { revalidate: 120 },
   }).catch(() => null);
   const listings = result?.data ?? [];

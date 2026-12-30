@@ -4,8 +4,10 @@ import { useRouter } from "next/navigation";
 import { Languages } from "lucide-react";
 import { useI18n } from "@/i18n/client";
 import { LOCALE_COOKIE } from "@/i18n/dictionaries";
+import { cn } from "@/lib/utils";
 
-export function LanguageToggle() {
+/** `compact` hides the text on phones, where the signed-in navbar has more buttons. */
+export function LanguageToggle({ compact = false }: { compact?: boolean }) {
   const router = useRouter();
   const { locale, t } = useI18n();
 
@@ -21,7 +23,7 @@ export function LanguageToggle() {
       aria-label={locale === "en" ? "বাংলায় দেখুন" : "Switch to English"}
     >
       <Languages className="size-4" aria-hidden />
-      <span className={locale === "en" ? "font-bangla" : undefined}>{t.nav.language}</span>
+      <span className={cn(locale === "en" && "font-bangla", compact && "hidden sm:inline")}>{t.nav.language}</span>
     </button>
   );
 }

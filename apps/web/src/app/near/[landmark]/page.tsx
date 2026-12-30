@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!found) return { title: "Not found" };
   const { landmark } = found;
   const title = `Bachelor seats & rooms near ${landmark.shortName} (${landmark.name})`;
-  const description = `Find seats, rooms, sublets and flats for rent near ${landmark.name}, Dhaka. Student-friendly to-let ads with rent, photos and owner contact on BachelorNest.`;
+  const description = `Find seats, rooms and flats for rent near ${landmark.name}, Dhaka. Student-friendly to-let ads with rent, photos and owner contact on BachelorNest.`;
   const path = `/near/${landmark.slug}`;
   return { title, description, alternates: { canonical: path }, openGraph: { ...baseOpenGraph, title, description, url: path } };
 }

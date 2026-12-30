@@ -157,6 +157,12 @@ export async function review(reviewerId: string, id: string, input: ReviewPaymen
             ? { status: "ACTIVE", expiresAt: new Date(Date.now() + LIMITS.LISTING_EXPIRY_DAYS * DAY) }
             : { status: "PENDING" },
         });
+      } else if (l?.status === "ARCHIVED" && l.publishedAt) {
+        // Archived while the payment was being checked: keep the paid days for when an admin puts it back.
+        await tx.listing.update({
+          where: { id: p.listingId },
+          data: { expiresAt: new Date(Date.now() + LIMITS.LISTING_EXPIRY_DAYS * DAY) },
+        });
       }
     }
 

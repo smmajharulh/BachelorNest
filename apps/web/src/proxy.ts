@@ -20,8 +20,8 @@ function cookieNameValue(setCookie: string) {
 
 /**
  * Runs before every page. When the 15-minute access cookie has expired but the
- * 30-day refresh cookie is still there, silently refresh the session so Server
- * Components see a logged-in user.
+ * refresh cookie is still there, silently refresh the session so Server
+ * Components see a logged-in user. The API refuses once the login reaches its time limit (1 hour by default).
  */
 export async function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
@@ -61,8 +61,10 @@ export async function proxy(req: NextRequest) {
     // (API restarting, deploy in progress) must NOT log the user out — keep the
     // refresh cookie so the next request can try again.
     const sessionGone = r?.status === 401;
+    const login = loginUrl(pathname, search, req.url);
+    if (sessionGone) login.searchParams.set("ended", "1"); // the login page explains why
     const res = isProtected
-      ? NextResponse.redirect(loginUrl(pathname, search, req.url))
+      ? NextResponse.redirect(login)
       : NextResponse.next();
     if (sessionGone) {
       for (const sc of setCookies) res.headers.append("set-cookie", sc); // API's own clear-cookie headers

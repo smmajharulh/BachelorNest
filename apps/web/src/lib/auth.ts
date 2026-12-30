@@ -14,6 +14,19 @@ export const getCurrentUser = cache(async (): Promise<MeDTO | null> => {
   }
 });
 
+/** How long until the visitor's login ends, or null when signed out. */
+export async function getSessionRemainingMs(): Promise<number | null> {
+  const endsAt = Number((await cookies()).get("bn_exp")?.value);
+  if (!endsAt || !(await getCurrentUser())) return null;
+  return Math.max(0, endsAt - Date.now());
+}
+
+/** Ids of the visitor's saved places, or null when signed out. */
+export async function getSavedIds(): Promise<string[] | null> {
+  if (!(await getCurrentUser())) return null;
+  return serverApi<string[]>("/favorites/ids").then((r) => r.data).catch(() => []);
+}
+
 /** Use at the top of protected pages. */
 export async function requireUser(nextPath: string, roles?: Role[]) {
   const user = await getCurrentUser();

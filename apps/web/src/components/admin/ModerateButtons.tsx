@@ -2,29 +2,61 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { ListingStatus } from "@bachelornest/shared";
+import type { ListingStatus, ModerateListingInput } from "@bachelornest/shared";
 import { api, ApiClientError } from "@/lib/api";
 import { Button } from "@/components/ui/form";
 
-const QUICK_REASONS = [
-  "Photos are missing or unclear",
-  "Looks like a duplicate ad",
-  "Rent or details look misleading",
-  "Not a bachelor-friendly rental",
-];
+type ReasonAction = Exclude<ModerateListingInput["action"], "APPROVE">;
 
-export function ModerateButtons({ listingId, status }: { listingId: string; status: ListingStatus }) {
+/** Actions that need a reason, which the ad's owner sees. */
+const REASON_FORMS: Record<ReasonAction, { submit: string; quick: string[] }> = {
+  REJECT: {
+    submit: "Reject",
+    quick: [
+      "Photos are missing or unclear",
+      "Looks like a duplicate ad",
+      "Rent or details look misleading",
+      "Not a bachelor-friendly rental",
+    ],
+  },
+  ARCHIVE: {
+    submit: "Archive ad",
+    quick: [
+      "The place is no longer available",
+      "Looks like a duplicate ad",
+      "We got complaints about this ad",
+      "This ad breaks our rules",
+    ],
+  },
+  DECLINE_REPOST: {
+    submit: "Decline request",
+    quick: ["The problem with this ad isn't fixed yet", "We couldn't confirm the place is available", "This ad breaks our rules"],
+  },
+};
+
+export function ModerateButtons({
+  listingId,
+  status,
+  repostRequested = false,
+}: {
+  listingId: string;
+  status: ListingStatus;
+  /** The owner of this archived ad is waiting for an answer. */
+  repostRequested?: boolean;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [rejecting, setRejecting] = useState(false);
+  const [asking, setAsking] = useState<ReasonAction | null>(null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string>();
 
-  async function send(body: { action: "APPROVE" } | { action: "REJECT"; reason: string }) {
+  async function send(body: ModerateListingInput) {
     setBusy(true);
     setError(undefined);
     try {
       await api(`/admin/listings/${listingId}`, { method: "PATCH", json: body });
+      setAsking(null);
+      setReason("");
       router.refresh();
     } catch (e) {
       setError(e instanceof ApiClientError ? (Object.values(e.fieldErrors)[0]?.[0] ?? e.message) : "Failed");
@@ -33,26 +65,34 @@ export function ModerateButtons({ listingId, status }: { listingId: string; stat
     }
   }
 
-  if (rejecting) {
+  const open = (action: ReasonAction) => {
+    setReason("");
+    setError(undefined);
+    setAsking(action);
+  };
+
+  if (asking) {
+    const form = REASON_FORMS[asking];
     return (
       <div className="w-full space-y-2 sm:w-72">
-        <select className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm transition-colors focus:border-brand focus:ring-2 focus:ring-brand/15 focus:outline-none" value="" onChange={(e) => setReason(e.target.value)}>
+        <select aria-label="Quick reason" className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm transition-colors focus:border-brand focus:ring-2 focus:ring-brand/15 focus:outline-none" value="" onChange={(e) => setReason(e.target.value)}>
           <option value="">Quick reason…</option>
-          {QUICK_REASONS.map((r) => <option key={r}>{r}</option>)}
+          {form.quick.map((r) => <option key={r}>{r}</option>)}
         </select>
         <textarea
           className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm transition-colors focus:border-brand focus:ring-2 focus:ring-brand/15 focus:outline-none"
           rows={2}
+          aria-label="Reason shown to the owner"
           placeholder="Reason shown to the owner"
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />
         {error && <p className="text-xs text-red-600">{error}</p>}
         <div className="flex gap-2">
-          <Button variant="danger" className="flex-1 py-1.5" loading={busy} onClick={() => send({ action: "REJECT", reason })}>
-            Reject
+          <Button variant="danger" className="flex-1 py-1.5" loading={busy} onClick={() => send({ action: asking, reason })}>
+            {form.submit}
           </Button>
-          <Button variant="secondary" className="py-1.5" onClick={() => setRejecting(false)}>
+          <Button variant="secondary" className="py-1.5" onClick={() => setAsking(null)}>
             Cancel
           </Button>
         </div>
@@ -65,12 +105,22 @@ export function ModerateButtons({ listingId, status }: { listingId: string; stat
       <div className="flex gap-2">
         {status !== "ACTIVE" && (
           <Button className="py-1.5" loading={busy} onClick={() => send({ action: "APPROVE" })}>
-            Approve
+            {status !== "ARCHIVED" ? "Approve" : repostRequested ? "Allow repost" : "Put back"}
           </Button>
         )}
-        {status !== "REJECTED" && (
-          <Button variant="secondary" className="py-1.5" disabled={busy} onClick={() => setRejecting(true)}>
+        {status === "ARCHIVED" && repostRequested && (
+          <Button variant="secondary" className="py-1.5" disabled={busy} onClick={() => open("DECLINE_REPOST")}>
+            Decline
+          </Button>
+        )}
+        {status !== "REJECTED" && status !== "ARCHIVED" && (
+          <Button variant="secondary" className="py-1.5" disabled={busy} onClick={() => open("REJECT")}>
             Reject
+          </Button>
+        )}
+        {status !== "ARCHIVED" && (
+          <Button variant="secondary" className="py-1.5" disabled={busy} onClick={() => open("ARCHIVE")}>
+            Archive
           </Button>
         )}
       </div>

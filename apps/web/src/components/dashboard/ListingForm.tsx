@@ -70,7 +70,7 @@ function initialState(l?: ListingDetailDTO): FormState {
     type: l?.type ?? "SEAT",
     title: l?.title ?? "",
     description: l?.description ?? "",
-    rent: str(l?.rent),
+    rent: l?.rent ? String(l.rent) : "", // 0 = a draft without a rent yet
     deposit: str(l?.deposit),
     serviceCharge: str(l?.serviceCharge),
     utilitiesIncluded: l?.utilitiesIncluded ?? false,
@@ -92,7 +92,10 @@ function initialState(l?: ListingDetailDTO): FormState {
 
 export function ListingForm({ areas, amenities, landmarks, initial, isAdmin = false }: Props) {
   const router = useRouter();
-  const isEdit = !!initial;
+  /** The saved draft being worked on. Set after the first save too, so a retry never makes a second copy. */
+  const [draftId, setDraftId] = useState(initial?.status === "DRAFT" ? initial.id : undefined);
+  const isEdit = !!initial && !draftId;
+  const listingId = initial?.id ?? draftId;
   const [postFor, setPostFor] = useState(false);
   const [owner, setOwner] = useState({ phone: "", name: "" });
   const [posted, setPosted] = useState<{ slug: string; owner: string }>();
@@ -101,7 +104,7 @@ export function ListingForm({ areas, amenities, landmarks, initial, isAdmin = fa
   const [newFiles, setNewFiles] = useState<File[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string>();
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<"draft" | "submit">();
 
   const previews = useMemo(() => newFiles.map((file) => URL.createObjectURL(file)), [newFiles]);
   useEffect(() => () => previews.forEach(URL.revokeObjectURL), [previews]);
@@ -122,24 +125,32 @@ export function ListingForm({ areas, amenities, landmarks, initial, isAdmin = fa
   }
 
   async function removeExisting(img: ListingImageDTO) {
-    if (!initial || !window.confirm("Remove this photo?")) return;
-    await api(`/listings/${initial.id}/images/${img.id}`, { method: "DELETE" });
+    if (!listingId || !window.confirm("Remove this photo?")) return;
+    await api(`/listings/${listingId}/images/${img.id}`, { method: "DELETE" });
     setExisting((prev) => prev.filter((x) => x.id !== img.id));
   }
 
   async function makeCover(img: ListingImageDTO) {
-    if (!initial) return;
+    if (!listingId) return;
     const order = [img, ...existing.filter((x) => x.id !== img.id)];
     setExisting(order);
-    await api(`/listings/${initial.id}/images/order`, { method: "PUT", json: { ids: order.map((x) => x.id) } });
+    await api(`/listings/${listingId}/images/order`, { method: "PUT", json: { ids: order.map((x) => x.id) } });
   }
 
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function uploadPhotos(id: string) {
+    if (!newFiles.length) return;
+    const fd = new FormData();
+    newFiles.forEach((file) => fd.append("images", file));
+    const res = await api<ListingImageDTO[]>(`/listings/${id}/images`, { method: "POST", body: fd });
+    setExisting(res.data);
+    setNewFiles([]);
+  }
+
+  async function save(as: "draft" | "submit") {
     setErrors({});
     setFormError(undefined);
     setPosted(undefined);
-    setSaving(true);
+    setSaving(as);
 
     const num = (v: string) => (v.trim() === "" ? undefined : Number(v));
     const isSeat = f.type === "SEAT";
@@ -169,22 +180,33 @@ export function ListingForm({ areas, amenities, landmarks, initial, isAdmin = fa
     };
 
     try {
-      const res = isEdit
-        ? await api<{ id: string; slug: string; status?: string }>(`/listings/${initial.id}`, { method: "PATCH", json: payload })
+      if (as === "draft") {
+        const saved = draftId
+          ? await api<{ id: string }>(`/listings/${draftId}/draft`, { method: "PUT", json: payload })
+          : await api<{ id: string }>("/listings/drafts", { method: "POST", json: payload });
+        setDraftId(saved.data.id);
+        await uploadPhotos(saved.data.id);
+        router.push("/dashboard/listings?draft=1");
+        router.refresh();
+        return;
+      }
+      // Photos first: once submitted, the ad is no longer a draft that can be retried.
+      if (draftId) await uploadPhotos(draftId);
+
+      const res = draftId
+        ? await api<{ id: string; slug: string; status?: string }>(`/listings/${draftId}/submit`, { method: "POST", json: payload })
+        : isEdit
+        ? await api<{ id: string; slug: string; status?: string }>(`/listings/${initial!.id}`, { method: "PATCH", json: payload })
         : await api<{ id: string; slug: string; status?: string }>("/listings", { method: "POST", json: payload });
 
-      if (newFiles.length) {
-        const fd = new FormData();
-        newFiles.forEach((file) => fd.append("images", file));
-        await api(`/listings/${res.data.id}/images`, { method: "POST", body: fd });
-      }
+      if (!draftId) await uploadPhotos(res.data.id);
       if (!isEdit) trackEvent("listing_submitted", { listing_type: payload.type });
 
       // Admin posting for landlords: stay on the form, ready for the next ad.
       if (payload.onBehalf) {
         setPosted({ slug: res.data.slug, owner: payload.onBehalf.ownerName });
         setF(initialState());
-        setNewFiles([]);
+        setExisting([]);
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
@@ -206,7 +228,7 @@ export function ListingForm({ areas, amenities, landmarks, initial, isAdmin = fa
       }
       window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
-      setSaving(false);
+      setSaving(undefined);
     }
   }
 
@@ -218,7 +240,12 @@ export function ListingForm({ areas, amenities, landmarks, initial, isAdmin = fa
     );
 
   return (
-    <form onSubmit={onSubmit} className="space-y-6" noValidate>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save("submit");
+      }}
+      className="space-y-6" noValidate>
       {formError && <Alert>{formError}</Alert>}
       {posted && (
         <Alert kind="success">
@@ -230,7 +257,7 @@ export function ListingForm({ areas, amenities, landmarks, initial, isAdmin = fa
         </Alert>
       )}
 
-      {isAdmin && !isEdit && (
+      {isAdmin && !isEdit && !draftId && (
         <section className="space-y-4 rounded-xl border border-amber-300 bg-amber-50 p-5 dark:border-amber-700 dark:bg-amber-950/30">
           <label className="flex items-start gap-3">
             <input type="checkbox" className="mt-1 size-4 accent-brand" checked={postFor} onChange={(e) => setPostFor(e.target.checked)} />
@@ -449,7 +476,13 @@ export function ListingForm({ areas, amenities, landmarks, initial, isAdmin = fa
         <Button type="button" variant="secondary" onClick={() => router.back()}>
           Cancel
         </Button>
-        <Button type="submit" loading={saving}>
+        {/* An ad posted for a landlord belongs to them, so it can't wait in the admin's drafts. */}
+        {!isEdit && !(isAdmin && postFor) && (
+          <Button type="button" variant="secondary" loading={saving === "draft"} disabled={!!saving} onClick={() => void save("draft")}>
+            Save as draft
+          </Button>
+        )}
+        <Button type="submit" loading={saving === "submit"} disabled={!!saving}>
           {isEdit ? "Save changes" : "Submit ad for review"}
         </Button>
       </div>

@@ -12,10 +12,10 @@ import { Alert } from "@/components/ui/form";
 
 export const metadata: Metadata = { title: "My ads" };
 
-type Props = { searchParams: Promise<{ created?: string; updated?: string }> };
+type Props = { searchParams: Promise<{ created?: string; updated?: string; draft?: string }> };
 
 export default async function MyListingsPage({ searchParams }: Props) {
-  const { created, updated } = await searchParams;
+  const { created, updated, draft } = await searchParams;
   const [user, listings] = await Promise.all([
     requireUser("/dashboard/listings"),
     serverApi<ListingCardDTO[]>("/listings/mine").then((r) => r.data),
@@ -40,6 +40,7 @@ export default async function MyListingsPage({ searchParams }: Props) {
           Your ad was submitted! Our team reviews new ads to keep BachelorNest scam-free — it usually goes live within a few hours.
         </Alert>
       )}
+      {draft && <Alert kind="success">Draft saved. Only you can see it — tap Continue when you&apos;re ready to finish and submit it.</Alert>}
       {updated && <Alert kind="success">Your changes were saved.</Alert>}
 
       {listings.length === 0 ? (
@@ -53,7 +54,7 @@ export default async function MyListingsPage({ searchParams }: Props) {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {listings.map((l) => (
-            <ListingCard key={l.id} listing={l} footer={<ListingActions listing={l} />} />
+            <ListingCard key={l.id} listing={l} canSave={false} footer={<ListingActions listing={l} />} />
           ))}
         </div>
       )}

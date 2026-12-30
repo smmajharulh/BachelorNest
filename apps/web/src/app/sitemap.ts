@@ -13,7 +13,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages: MetadataRoute.Sitemap = [
     { url: url("/"), lastModified: now, changeFrequency: "daily", priority: 1 },
     { url: url("/listings"), lastModified: now, changeFrequency: "hourly", priority: 0.8 },
-    ...["/about", "/safety-tips", "/terms", "/privacy"].map((p) => ({ url: url(p), changeFrequency: "yearly" as const, priority: 0.3 })),
+    { url: url("/areas"), lastModified: now, changeFrequency: "daily", priority: 0.7 },
+    ...["/about", "/contact", "/safety-tips", "/terms", "/privacy"].map((p) => ({ url: url(p), changeFrequency: "yearly" as const, priority: 0.3 })),
   ];
 
   const areaPages: MetadataRoute.Sitemap = DHAKA_AREAS.flatMap((a) => [

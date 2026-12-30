@@ -9,22 +9,26 @@ export function isInternalRequest(req: Request) {
   return Boolean(env.INTERNAL_API_KEY && key && safeEqual(key, env.INTERNAL_API_KEY));
 }
 
-/** General limit for the whole API. */
+/** General limit for the whole API, logging in included. Skipped when AUTH_LIMITS_ENABLED is off (development). */
 export const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 300,
-  skip: isInternalRequest,
+  skip: (req) => !env.AUTH_LIMITS_ENABLED || isInternalRequest(req),
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: { success: false, error: { message: "Too many requests, slow down a bit." } },
 });
 
-/** Password logins (super admin, admins): always on, failed attempts only. Each page counts separately. */
+/**
+ * Password logins (super admin, admins): failed attempts only. Each page counts separately.
+ * Skipped when AUTH_LIMITS_ENABLED is off (development); always set it on for a public server.
+ */
 const passwordLoginLimiter = () =>
   rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 10,
     skipSuccessfulRequests: true,
+    skip: () => !env.AUTH_LIMITS_ENABLED,
     standardHeaders: "draft-8",
     legacyHeaders: false,
     message: { success: false, error: { message: "Too many wrong passwords. Wait 15 minutes and try again." } },

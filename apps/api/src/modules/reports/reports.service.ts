@@ -88,8 +88,9 @@ export async function resolve(id: string, input: ResolveReportInput) {
       data: { status: input.status },
     });
     if (input.rejectListing) {
-      await tx.listing.update({
-        where: { id: report.listingId },
+      // An archived ad is already down, and must stay archived until an admin puts it back.
+      await tx.listing.updateMany({
+        where: { id: report.listingId, status: { not: "ARCHIVED" } },
         data: { status: "REJECTED", rejectionReason: input.note || "Removed after user reports" },
       });
     }

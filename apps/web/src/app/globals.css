@@ -1,18 +1,18 @@
 @import "tailwindcss";
 
-/* Brand tokens — use as bg-brand, text-brand-700, etc. */
+/* Brand tokens, sampled from the hero photo's sky — use as bg-brand, text-brand-700, etc. */
 @theme {
-  --color-brand-50: #eefbf5;
-  --color-brand-100: #d5f5e6;
-  --color-brand-200: #aeead1;
-  --color-brand-300: #79d9b5;
-  --color-brand-400: #43c194;
-  --color-brand-500: #1fa67a;
-  --color-brand-600: #138663;
-  --color-brand-700: #106b52;
-  --color-brand-800: #105543;
-  --color-brand-900: #0e4638;
-  --color-brand-950: #072a22;
+  --color-brand-50: #eff7ff;
+  --color-brand-100: #daecff;
+  --color-brand-200: #b9dcff;
+  --color-brand-300: #87c6fd;
+  --color-brand-400: #4aa9fb;
+  --color-brand-500: #1e8af2;
+  --color-brand-600: #0567cc;
+  --color-brand-700: #0552a6;
+  --color-brand-800: #0a4485;
+  --color-brand-900: #0c3a6c;
+  --color-brand-950: #082447;
   --color-brand: var(--color-brand-600);
 
   --color-accent: #f59e0b;
@@ -23,16 +23,19 @@
   /* Soft, layered elevation used by cards, menus and the hero search. */
   --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 1px 3px rgb(15 23 42 / 0.06);
   --shadow-card-hover: 0 4px 6px -2px rgb(15 23 42 / 0.05), 0 14px 28px -8px rgb(15 23 42 / 0.14);
-  --shadow-float: 0 2px 4px rgb(15 23 42 / 0.04), 0 20px 48px -12px rgb(16 85 67 / 0.25);
-  --shadow-brand: 0 1px 2px rgb(16 85 67 / 0.2), 0 6px 16px -4px rgb(19 134 99 / 0.45);
+  --shadow-float: 0 2px 4px rgb(15 23 42 / 0.04), 0 20px 48px -12px rgb(10 68 133 / 0.28);
+  --shadow-brand: 0 1px 2px rgb(10 68 133 / 0.2), 0 6px 16px -4px rgb(5 103 204 / 0.4);
 }
 
 :root {
   --background: #ffffff;
   --foreground: #0f172a;
   --muted: #5b6b80;
-  --surface: #f6f8fa;
-  --border: #e3e8ef;
+  --surface: #f4f8fd;
+  --border: #dfe7f1;
+  /* Chart series: checked for colour-blind separation and contrast in both themes. */
+  --chart-1: #1e8af2;
+  --chart-2: #f47230;
   color-scheme: light;
 }
 
@@ -43,6 +46,8 @@
     --muted: #94a3b8;
     --surface: #111a2e;
     --border: #1f2a3f;
+    --chart-1: #338ced;
+    --chart-2: #e76624;
     color-scheme: dark;
   }
 }
@@ -53,6 +58,8 @@
   --color-muted: var(--muted);
   --color-surface: var(--surface);
   --color-border: var(--border);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
 }
 
 /* Reusable visual primitives (pure styling, no behaviour). */
@@ -160,6 +167,35 @@
   line-height: 1.35;
 }
 
+/* Alerts that slide in from the right (MismatchAlertProvider). */
+.toast-in {
+  animation: toast-in 350ms cubic-bezier(0.21, 1.02, 0.73, 1) both;
+}
+.toast-out {
+  animation: toast-out 250ms ease-in both;
+}
+.toast-timer {
+  transform-origin: left;
+  animation: toast-timer linear both;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(100% + 1rem));
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(100% + 1rem));
+  }
+}
+@keyframes toast-timer {
+  to {
+    transform: scaleX(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -168,5 +204,9 @@
   *::before,
   *::after {
     transition-duration: 0.01ms !important;
+  }
+  .toast-in,
+  .toast-out {
+    animation: none;
   }
 }

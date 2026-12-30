@@ -10,10 +10,13 @@ export function Pagination({
   meta,
   basePath,
   params,
+  hash = "",
 }: {
   meta: PaginationMeta;
   basePath: string;
   params: Record<string, string | string[] | undefined>;
+  /** e.g. "#ads", for a list that isn't at the top of its page. */
+  hash?: string;
 }) {
   const { t, locale } = useI18n();
   if (meta.totalPages <= 1) return null;
@@ -25,7 +28,7 @@ export function Pagination({
       for (const item of Array.isArray(v) ? v : [v]) sp.append(k, item);
     }
     sp.set("page", String(page));
-    return `${basePath}?${sp}`;
+    return `${basePath}?${sp}${hash}`;
   };
 
   const pages = Array.from({ length: meta.totalPages }, (_, i) => i + 1).filter(

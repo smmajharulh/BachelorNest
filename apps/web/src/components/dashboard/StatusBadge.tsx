@@ -9,6 +9,7 @@ const styles: Record<ListingStatus, string> = {
   EXPIRED: "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
   DRAFT: "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
   AWAITING_PAYMENT: "bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-200",
+  ARCHIVED: "bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200",
 };
 
 const labels: Record<ListingStatus, string> = {
@@ -19,6 +20,7 @@ const labels: Record<ListingStatus, string> = {
   EXPIRED: "Expired",
   DRAFT: "Draft",
   AWAITING_PAYMENT: "Awaiting payment",
+  ARCHIVED: "Archived",
 };
 
 export function StatusBadge({ status }: { status: ListingStatus }) {

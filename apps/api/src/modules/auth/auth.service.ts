@@ -11,6 +11,7 @@ import { publicUserSelect } from "../users/users.service.js";
 
 const OTP_TTL_MIN = 5;
 const REUSE_GRACE_MS = 15_000;
+const newSessionEnd = () => new Date(Date.now() + env.SESSION_TTL_MIN * 60_000);
 const SUPER_ADMIN_OTP_MSG = "This account signs in with a password at /super-admin/login.";
 
 /**
@@ -159,21 +160,22 @@ export async function firebaseLogin(input: FirebaseLoginInput, userAgent?: strin
   return { needsSignup: false as const, user: publicUser, ...tokens };
 }
 
-async function issueTokens(userId: string, role: Role, userAgent?: string) {
+/** `sessionEndsAt` is fixed at login; refreshing passes it on unchanged, so nobody stays logged in past it. */
+async function issueTokens(userId: string, role: Role, userAgent?: string, sessionEndsAt = newSessionEnd()) {
   const refreshToken = randomToken();
   await prisma.refreshToken.create({
     data: {
       userId,
       tokenHash: hashSecret(refreshToken),
       userAgent: userAgent?.slice(0, 255),
-      expiresAt: new Date(Date.now() + env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60_000),
+      expiresAt: sessionEndsAt,
     },
   });
-  const accessToken = await signAccessToken({ sub: userId, role });
-  return { accessToken, refreshToken };
+  const accessToken = await signAccessToken({ sub: userId, role }, sessionEndsAt);
+  return { accessToken, refreshToken, sessionEndsAt };
 }
 
-/** Rotates the refresh token (old one is revoked). */
+/** Rotates the refresh token (old one is revoked). The login still ends at its original time. */
 export async function refresh(refreshToken: string | undefined, userAgent?: string) {
   if (!refreshToken) throw ApiError.unauthorized();
   const row = await prisma.refreshToken.findUnique({
@@ -183,11 +185,14 @@ export async function refresh(refreshToken: string | undefined, userAgent?: stri
 
   if (!row || row.expiresAt < new Date() || row.user.isBanned) throw ApiError.unauthorized();
 
+  // min(): logins from before the time limit existed had 30 days; they now end within the limit too.
+  const sessionEndsAt = new Date(Math.min(row.expiresAt.getTime(), newSessionEnd().getTime()));
+
   if (row.revokedAt) {
     // Parallel requests (e.g. page + prefetch) can race to refresh with the same token.
     // Allow that for a few seconds right after rotation.
     if (Date.now() - row.revokedAt.getTime() < REUSE_GRACE_MS) {
-      return issueTokens(row.user.id, row.user.role, userAgent);
+      return issueTokens(row.user.id, row.user.role, userAgent, sessionEndsAt);
     }
     // A long-revoked token was reused → possible theft. Kill every session of this user.
     await prisma.refreshToken.updateMany({
@@ -198,7 +203,7 @@ export async function refresh(refreshToken: string | undefined, userAgent?: stri
   }
 
   await prisma.refreshToken.update({ where: { id: row.id }, data: { revokedAt: new Date() } });
-  return issueTokens(row.user.id, row.user.role, userAgent);
+  return issueTokens(row.user.id, row.user.role, userAgent, sessionEndsAt);
 }
 
 export async function logout(refreshToken: string | undefined) {

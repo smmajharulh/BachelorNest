@@ -17,10 +17,10 @@ const googleLogin = Boolean(
 
 export const metadata: Metadata = { title: "Log in", robots: { index: false } };
 
-type Props = { searchParams: Promise<{ next?: string }> };
+type Props = { searchParams: Promise<{ next?: string; ended?: string }> };
 
 export default async function LoginPage({ searchParams }: Props) {
-  const { next } = await searchParams;
+  const { next, ended } = await searchParams;
   // Only allow internal redirects.
   const nextPath = next?.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
 
@@ -38,6 +38,7 @@ export default async function LoginPage({ searchParams }: Props) {
       <h1 className="text-3xl font-extrabold tracking-tight">{t.login.title}</h1>
       <p className="mt-2 leading-relaxed text-muted">{googleLogin ? t.login.googleSubtitle : t.login.subtitle}</p>
       <div className="mt-8 space-y-4">
+        {ended && <Alert kind="info">{t.login.ended}</Alert>}
         {googleLogin ? (
           <GoogleLoginForm nextPath={nextPath} />
         ) : (

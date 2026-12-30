@@ -6,12 +6,14 @@ import { suspendUser } from "../admin/admin.service.js";
 
 export async function stats(): Promise<SuperAdminStatsDTO> {
   const monthAgo = new Date(Date.now() - 30 * 24 * 60 * 60_000);
-  const [byRole, byPurpose, last30, grouped, passes] = await Promise.all([
+  const [byRole, byPurpose, last30, grouped, passes, openPhoneRequests, repostRequests] = await Promise.all([
     prisma.user.groupBy({ by: ["role"], _count: { _all: true } }),
     prisma.payment.groupBy({ by: ["purpose"], where: { status: "SUCCESS" }, _sum: { amountBdt: true } }),
     prisma.payment.aggregate({ where: { status: "SUCCESS", reviewedAt: { gte: monthAgo } }, _sum: { amountBdt: true } }),
     prisma.payment.groupBy({ by: ["status"], _count: { _all: true } }),
     prisma.user.count({ where: { contactPassUntil: { gt: new Date() } } }),
+    prisma.supportRequest.count({ where: { type: "PHONE_CHANGE", status: "OPEN" } }),
+    prisma.listing.count({ where: { status: "ARCHIVED", repostRequestedAt: { not: null } } }),
   ]);
 
   const usersByRole = Object.fromEntries(ROLES.map((r) => [r, 0])) as Record<Role, number>;
@@ -29,6 +31,8 @@ export async function stats(): Promise<SuperAdminStatsDTO> {
     },
     payments: { pending: count("PENDING"), approved: count("SUCCESS"), rejected: count("FAILED") },
     activeContactPasses: passes,
+    openPhoneRequests,
+    repostRequests,
   };
 }
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   BadgeCheck,
   Bath,
@@ -23,6 +23,7 @@ import {
   GENDER_PREF_LABELS,
   LISTING_TYPE_LABELS,
   TENANT_PREF_LABELS,
+  type GenderPref,
   type ListingDetailDTO,
 } from "@bachelornest/shared";
 import { ApiClientError, api } from "@/lib/api";
@@ -34,7 +35,7 @@ import { getI18n } from "@/i18n/server";
 import { ImageGallery } from "@/components/listings/ImageGallery";
 import { FavoriteButton } from "@/components/listings/FavoriteButton";
 import { InquiryForm } from "@/components/listings/InquiryForm";
-import { GenderGateBox } from "@/components/listings/GenderGateBox";
+import { GenderGateBox, GenderMismatchNotice } from "@/components/listings/GenderGateBox";
 import { ReportButton } from "@/components/listings/ReportButton";
 import { Alert } from "@/components/ui/form";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -42,11 +43,16 @@ import { listingJsonLd } from "@/lib/seo";
 
 type Props = { params: Promise<{ slug: string }> };
 
-async function load(slug: string) {
+/** The ad, or `{ mismatch }` when it's only for the other gender and this visitor may not open it. */
+async function load(slug: string): Promise<{ listing: ListingDetailDTO } | { mismatch: GenderPref }> {
   try {
-    return (await serverApi<ListingDetailDTO>(`/listings/${encodeURIComponent(slug)}`)).data;
+    return { listing: (await serverApi<ListingDetailDTO>(`/listings/${encodeURIComponent(slug)}`)).data };
   } catch (e) {
     if (e instanceof ApiClientError && e.status === 404) notFound();
+    if (e instanceof ApiClientError && e.status === 403) {
+      const mismatch = (e.details as { genderMismatch?: GenderPref } | undefined)?.genderMismatch;
+      if (mismatch) return { mismatch };
+    }
     throw e;
   }
 }
@@ -55,7 +61,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   try {
     // Anonymous fetch: metadata must never include private contact details.
-    const l = (await api<ListingDetailDTO>(`/listings/${encodeURIComponent(slug)}`, { cache: "no-store" })).data;
+    const l = (await api<ListingDetailDTO>(`/listings/${encodeURIComponent(slug)}`, {
+      cache: "no-store",
+      headers: { "x-no-view": "1" }, // the page itself counts the visit
+    })).data;
     const summary = `${LISTING_TYPE_LABELS[l.type].en} in ${l.area.name} · ${formatBdt(l.rent)}/month`;
     return {
       title: `${l.title} — ${l.area.name}`,
@@ -80,7 +89,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ListingDetailPage({ params }: Props) {
   const { slug } = await params;
-  const [l, { t, locale }, settings] = await Promise.all([load(slug), getI18n(), getSiteSettings()]);
+  const [result, { t, locale }, settings] = await Promise.all([load(slug), getI18n(), getSiteSettings()]);
+  if ("mismatch" in result) return <GenderMismatchNotice adPref={result.mismatch} />;
+  const l = result.listing;
+  if (l.status === "DRAFT" && l.isOwner) redirect(`/dashboard/listings/${l.id}/edit`);
   const d = t.detail;
   const loggedIn = l.owner.phone !== null || l.contactLocked || l.genderGate !== null || l.idCardRequired;
   const passHref = `/premium?next=${encodeURIComponent(`/listings/${slug}`)}`;
@@ -94,7 +106,8 @@ export default async function ListingDetailPage({ params }: Props) {
 
   const facts = [
     { icon: Building2, label: d.type, value: LISTING_TYPE_LABELS[l.type][locale] },
-    { icon: Users, label: d.for, value: GENDER_PREF_LABELS[l.genderPref][locale] },
+    // Signed-out visitors don't see which gender the ad is for.
+    l.genderPref ? { icon: Users, label: d.for, value: GENDER_PREF_LABELS[l.genderPref][locale] } : null,
     { icon: GraduationCap, label: d.preferred, value: TENANT_PREF_LABELS[l.tenantPref][locale] },
     {
       icon: CalendarDays,
@@ -124,6 +137,8 @@ export default async function ListingDetailPage({ params }: Props) {
         ? d.statusPending
         : l.status === "REJECTED"
           ? fmt(d.statusRejected, { reason: l.rejectionReason ?? "—" })
+          : l.status === "ARCHIVED"
+            ? d.statusArchived
           : l.status !== "ACTIVE"
             ? fmt(d.statusOther, { status: l.status.toLowerCase() })
             : null;
@@ -144,18 +159,16 @@ export default async function ListingDetailPage({ params }: Props) {
 
       <div className="grid gap-8 lg:grid-cols-[1fr_360px] lg:gap-10">
         <div className="min-w-0 space-y-8">
-          <ImageGallery images={l.images} title={l.title} />
+          <div className="relative">
+            <ImageGallery images={l.images} title={l.title} />
+            <FavoriteButton listingId={l.id} title={l.title} className="absolute top-3 right-3" />
+          </div>
 
           <div>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h1 className="text-2xl font-extrabold tracking-tight sm:text-4xl">{l.title}</h1>
-                <p className="mt-2 flex items-center gap-1.5 text-muted">
-                  <MapPin className="size-4 text-brand-600 dark:text-brand-300" aria-hidden /> {l.area.name} · <span className="font-bangla">{l.area.nameBn}</span>
-                </p>
-              </div>
-              <FavoriteButton listingId={l.id} initial={l.isFavorite} loggedIn={loggedIn} loginHref={loginHref} />
-            </div>
+            <h1 className="text-2xl font-extrabold tracking-tight sm:text-4xl">{l.title}</h1>
+            <p className="mt-2 flex items-center gap-1.5 text-muted">
+              <MapPin className="size-4 text-brand-600 dark:text-brand-300" aria-hidden /> {l.area.name} · <span className="font-bangla">{l.area.nameBn}</span>
+            </p>
             <p className="mt-2 flex items-center gap-3 text-xs text-muted">
               {l.publishedAt && <span>{fmt(d.posted, { ago: timeAgo(l.publishedAt, locale) })}</span>}
               <span className="inline-flex items-center gap-1"><Eye className="size-3" aria-hidden /> {fmt(d.views, { n: n(l.viewCount) })}</span>
@@ -210,7 +223,7 @@ export default async function ListingDetailPage({ params }: Props) {
         {/* Sidebar */}
         <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
           <div className="card relative overflow-hidden p-6">
-            <div aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-400 via-brand-600 to-emerald-400" />
+            <div aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-400 via-brand-600 to-brand-300" />
             <p className="text-3xl font-extrabold tracking-tight text-brand-700 sm:text-4xl dark:text-brand-300">
               {formatBdt(l.rent, locale)}<span className="text-base font-medium tracking-normal text-muted"> {t.card.perMonth}</span>
             </p>
@@ -240,8 +253,8 @@ export default async function ListingDetailPage({ params }: Props) {
               <Link href={`/dashboard/listings/${l.id}/edit`} className="mt-4 block rounded-xl border border-border py-3 text-center text-sm font-semibold shadow-card transition-colors hover:bg-surface">
                 {d.editAd}
               </Link>
-            ) : l.genderGate ? (
-              <GenderGateBox gate={l.genderGate} adPref={l.genderPref} slug={l.slug} />
+            ) : l.genderGate && l.genderPref ? (
+              <GenderGateBox adPref={l.genderPref} />
             ) : l.idCardRequired ? (
               <div className="mt-4 space-y-3 rounded-xl border border-dashed border-brand/50 bg-brand-50 p-4 text-sm dark:bg-brand-900/30">
                 <p className="flex items-center gap-1.5 font-semibold">

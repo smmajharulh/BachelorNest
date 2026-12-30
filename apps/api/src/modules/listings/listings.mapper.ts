@@ -20,9 +20,13 @@ type DetailRow = Prisma.ListingGetPayload<{ include: typeof detailInclude }>;
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
+/** Shown on a draft that has no area yet. */
+const NO_AREA = { slug: "", name: "No area yet", nameBn: "এলাকা বাছাই করা হয়নি" };
+
 export function toCard(l: CardRow | DetailRow): ListingCardDTO {
   return {
     id: l.id,
+    ownerId: l.ownerId,
     slug: l.slug,
     title: l.title,
     type: l.type,
@@ -35,12 +39,22 @@ export function toCard(l: CardRow | DetailRow): ListingCardDTO {
     isFeatured: l.isFeatured,
     status: l.status,
     coverUrl: l.images[0]?.url ?? null,
-    area: l.area,
+    area: l.area ?? NO_AREA,
     createdAt: l.createdAt.toISOString(),
     publishedAt: iso(l.publishedAt),
     expiresAt: iso(l.expiresAt),
     viewCount: l.viewCount,
     rejectionReason: l.rejectionReason,
+    archive:
+      l.status === "ARCHIVED"
+        ? {
+            reason: l.archiveReason,
+            archivedAt: iso(l.archivedAt),
+            requestedAt: iso(l.repostRequestedAt),
+            requestMessage: l.repostMessage,
+            declineReason: l.repostDeclineReason,
+          }
+        : null,
   };
 }
 
@@ -62,6 +76,7 @@ export function toDetail(
   const showContact = viewer.loggedIn && !blocked && viewer.canContact;
   return {
     ...toCard(l),
+    genderPref: viewer.loggedIn ? l.genderPref : null,
     description: l.description,
     deposit: l.deposit,
     serviceCharge: l.serviceCharge,

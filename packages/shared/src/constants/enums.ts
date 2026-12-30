@@ -12,7 +12,7 @@ export const isStaff = (role: Role) => role === "ADMIN" || role === "SUPER_ADMIN
 /** Only landlords (and staff) post ads. Tenants — students and job holders looking for a place — only search. */
 export const canPostAds = (role: Role) => role === "LANDLORD" || isStaff(role);
 
-export const LISTING_TYPES = ["SEAT", "ROOM", "FLAT", "SUBLET"] as const;
+export const LISTING_TYPES = ["SEAT", "ROOM", "FLAT"] as const;
 export type ListingType = (typeof LISTING_TYPES)[number];
 
 export const GENDER_PREFS = ["MALE", "FEMALE", "ANY"] as const;
@@ -39,7 +39,7 @@ export const GENDER_LABELS: Record<Gender, { en: string; bn: string }> = {
 
 /**
  * Gender rule for ad details: a "Male only" / "Female only" ad shows its contact details,
- * address and messaging only to people of that gender. "Anyone" ads are open to all.
+ * address and messaging only to people of that gender, and a mismatched account can't open it at all. "Anyone" ads are open to all.
  *   null = allowed · "NEEDS_GENDER" = set your gender first · "MISMATCH" = not for you
  */
 export type GenderGate = "NEEDS_GENDER" | "MISMATCH" | null;
@@ -60,6 +60,7 @@ export const LISTING_STATUSES = [
   "RENTED",
   "EXPIRED",
   "REJECTED",
+  "ARCHIVED",
 ] as const;
 export type ListingStatus = (typeof LISTING_STATUSES)[number];
 
@@ -91,7 +92,6 @@ export const LISTING_TYPE_LABELS: Record<ListingType, { en: string; bn: string }
   SEAT: { en: "Seat", bn: "সিট" },
   ROOM: { en: "Room", bn: "রুম" },
   FLAT: { en: "Flat", bn: "ফ্ল্যাট" },
-  SUBLET: { en: "Sublet", bn: "সাবলেট" },
 };
 
 export const GENDER_PREF_LABELS: Record<GenderPref, { en: string; bn: string }> = {

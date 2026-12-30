@@ -9,18 +9,21 @@ import {
 } from "@bachelornest/shared";
 import { fmt, type Dictionary, type Locale } from "@/i18n/dictionaries";
 import { inputClass } from "@/components/ui/form";
+import { cn } from "@/lib/utils";
 
 type Props = {
   areas: AreaDTO[];
   amenities: AmenityDTO[];
   landmarks: LandmarkDTO[];
   current: Partial<ListingSearchQuery>;
+  /** Only signed-in visitors can filter by gender. */
+  showGender: boolean;
   t: Dictionary;
   locale: Locale;
 };
 
 /** Plain GET form so filters work without JavaScript and URLs are shareable. */
-export function FilterSidebar({ areas, amenities, landmarks, current, t, locale }: Props) {
+export function FilterSidebar({ areas, amenities, landmarks, current, showGender, t, locale }: Props) {
   const selectedAmenities = new Set(current.amenities ?? []);
   const s = t.search;
   const name = (x: { name: string; nameBn: string }) => (locale === "bn" ? x.nameBn : x.name);
@@ -81,15 +84,17 @@ export function FilterSidebar({ areas, amenities, landmarks, current, t, locale 
         </select>
       </label>
 
-      <div className="grid grid-cols-2 gap-2">
-        <label className="block space-y-1.5 text-sm">
-          <span className="font-medium">{s.for}</span>
-          <select name="gender" defaultValue={current.gender ?? ""} className={inputClass}>
-            <option value="">{s.anyone}</option>
-            <option value="MALE">{s.male}</option>
-            <option value="FEMALE">{s.female}</option>
-          </select>
-        </label>
+      <div className={cn("grid gap-2", showGender && "grid-cols-2")}>
+        {showGender && (
+          <label className="block space-y-1.5 text-sm">
+            <span className="font-medium">{s.for}</span>
+            <select name="gender" defaultValue={current.gender ?? ""} className={inputClass}>
+              <option value="">{s.anyone}</option>
+              <option value="MALE">{s.male}</option>
+              <option value="FEMALE">{s.female}</option>
+            </select>
+          </label>
+        )}
         <label className="block space-y-1.5 text-sm">
           <span className="font-medium">{s.iAm}</span>
           <select name="tenant" defaultValue={current.tenant ?? ""} className={inputClass}>

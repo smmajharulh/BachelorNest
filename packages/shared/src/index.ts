@@ -7,4 +7,5 @@ export * from "./schemas/listing.js";
 export * from "./schemas/auth.js";
 export * from "./schemas/engagement.js";
 export * from "./schemas/payment.js";
+export * from "./schemas/support.js";
 export * from "./types/api.js";

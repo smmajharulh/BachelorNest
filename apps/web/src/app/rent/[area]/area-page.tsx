@@ -58,8 +58,8 @@ export async function AreaPage({ areaSlug, typeSlug }: { areaSlug: string; typeS
     ? `${areaName}-এ ব্যাচেলরদের জন্য ${type ? TYPE_PLURAL[type].bn : "সিট, রুম ও ফ্ল্যাট"} ভাড়া`
     : texts(area.name, type).title;
   const intro = bn
-    ? `${areaName}, ঢাকায় ছাত্র ও চাকরিজীবীদের জন্য ভাড়ার বিজ্ঞাপন দেখুন — ভাড়া, ছবি ও মালিকের যোগাযোগসহ। ছেলে/মেয়ে, বাজেট ও সুবিধা অনুযায়ী ফিল্টার করুন। কোনো দালাল ফি নেই।`
-    : `Browse to-let ads in ${area.name} for students and job holders — with rent, photos and owner contact. Filter by male/female, budget and amenities. No broker fee.`;
+    ? `${areaName}, ঢাকায় ছাত্র ও চাকরিজীবীদের জন্য ভাড়ার বিজ্ঞাপন দেখুন — ভাড়া, ছবি ও মালিকের যোগাযোগসহ। বাজেট ও সুবিধা অনুযায়ী ফিল্টার করুন। কোনো দালাল ফি নেই।`
+    : `Browse to-let ads in ${area.name} for students and job holders — with rent, photos and owner contact. Filter by budget and amenities. No broker fee.`;
 
   // Internal links: sub-areas (for a top-level area) or siblings (for a sub-area), then other top-level areas.
   const nearbyAreas = parent ? (parent.children ?? []).filter((c) => c.slug !== area.slug) : (area.children ?? []);
@@ -88,7 +88,7 @@ export async function AreaPage({ areaSlug, typeSlug }: { areaSlug: string; typeS
       seeAllHref={`/listings?area=${area.slug}${type ? `&type=${type}` : ""}`}
       related={related}
       placeName={areaName}
-      relatedTitle={bn ? "অন্যান্য ব্লক" : parent || area.children?.length ? "Other blocks" : "Blocks"}
+      relatedTitle={bn ? "অন্যান্য এলাকা" : "Other areas"}
     />
   );
 }

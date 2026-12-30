@@ -6,6 +6,7 @@ import { serverApi } from "@/lib/server-api";
 import { getI18n } from "@/i18n/server";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { LanguageToggle } from "./LanguageToggle";
+import { RoleToggle } from "./RoleToggle";
 import { imageUrl } from "@/lib/image-url";
 
 const menuItem =
@@ -21,7 +22,6 @@ export async function Navbar() {
     { href: "/listings?type=SEAT", label: t.nav.seats },
     { href: "/listings?type=ROOM", label: t.nav.rooms },
     { href: "/listings?type=FLAT", label: t.nav.flats },
-    { href: "/listings?type=SUBLET", label: t.nav.sublets },
   ];
 
   return (
@@ -45,7 +45,8 @@ export async function Navbar() {
         </ul>
 
         <div className="flex items-center gap-1 sm:gap-2">
-          <LanguageToggle />
+          <LanguageToggle compact={!!user} />
+          {user && (user.role === "LANDLORD" || user.role === "TENANT") && <RoleToggle role={user.role} />}
           {user ? (
             <details className="group relative">
               <summary className="relative flex cursor-pointer list-none items-center gap-2 rounded-xl border border-transparent px-1.5 py-1 transition-colors hover:border-border hover:bg-surface group-open:border-border group-open:bg-surface [&::-webkit-details-marker]:hidden">
@@ -62,7 +63,7 @@ export async function Navbar() {
                     {unread > 9 ? "9+" : unread}
                   </span>
                 )}
-                <span className="hidden max-w-28 truncate text-sm font-medium sm:inline">{user.name}</span>
+                <span className="sr-only">{user.name}</span>
               </summary>
               <div className="absolute right-0 mt-2 w-56 rounded-2xl border border-border bg-background p-1.5 shadow-card-hover">
                 <Link href="/dashboard" className={menuItem}>

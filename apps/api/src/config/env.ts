@@ -15,9 +15,16 @@ const envSchema = z
     JWT_ACCESS_SECRET: z.string().min(32),
     JWT_REFRESH_SECRET: z.string().min(32),
     ACCESS_TOKEN_TTL_MIN: z.coerce.number().int().default(15),
-    REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().default(30),
     /**
-     * Keep people signed in after they close the browser ("remember me", up to REFRESH_TOKEN_TTL_DAYS).
+     * Everyone is logged out this many minutes after logging in, however active they are.
+     * Default: 60 in production; a year in development, so testing isn't interrupted.
+     */
+    SESSION_TTL_MIN: z.preprocess(
+      (v) => (v === undefined || v === "" ? (process.env.NODE_ENV === "production" ? 60 : 365 * 24 * 60) : v),
+      z.coerce.number().int().min(1),
+    ),
+    /**
+     * Keep people signed in after they close the browser ("remember me", up to SESSION_TTL_MIN).
      * Off by default: the login cookies are browser-session cookies and disappear when the browser closes.
      */
     REMEMBER_LOGIN: boolStr.default(false),
@@ -53,7 +60,7 @@ const envSchema = z
     INTERNAL_API_KEY: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(24).optional()),
 
     /**
-     * Login limits (protect SMS credit and stop code guessing).
+     * Login limits (protect SMS credit and stop code and password guessing).
      * Off by default in development so you can log in as often as you like; on in production.
      */
     AUTH_LIMITS_ENABLED: z.preprocess(

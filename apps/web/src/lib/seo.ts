@@ -7,14 +7,12 @@ export const TYPE_SLUGS: Record<string, ListingType> = {
   seat: "SEAT",
   room: "ROOM",
   flat: "FLAT",
-  sublet: "SUBLET",
 };
 
 export const TYPE_SLUG_OF: Record<ListingType, string> = {
   SEAT: "seat",
   ROOM: "room",
   FLAT: "flat",
-  SUBLET: "sublet",
 };
 
 /** Plural English nouns for SEO titles. */
@@ -22,7 +20,6 @@ export const TYPE_PLURAL: Record<ListingType, { en: string; bn: string }> = {
   SEAT: { en: "Seats", bn: "সিট" },
   ROOM: { en: "Rooms", bn: "রুম" },
   FLAT: { en: "Flats", bn: "ফ্ল্যাট" },
-  SUBLET: { en: "Sublets", bn: "সাবলেট" },
 };
 
 export const SITE_NAME = "BachelorNest";
@@ -40,7 +37,7 @@ export const SERVICE_AREA = {
 } as const;
 
 export const DEFAULT_DESCRIPTION =
-  "Find bachelor-friendly seats, rooms, sublets and flats for rent in Bashundhara R/A, Dhaka — Blocks A to N, near NSU and IUB. Every ad is checked before it goes live.";
+  "Find bachelor-friendly seats, rooms and flats for rent in Bashundhara R/A, Dhaka and nearby Kuril, Kuratoli and Vatara — close to NSU, IUB and AIUB. Every ad is checked before it goes live.";
 
 /** Absolute URL for a site path. */
 export const absoluteUrl = (path = "/") => `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`;
@@ -80,7 +77,7 @@ export function siteJsonLd() {
   ];
 }
 
-const ACCOMMODATION_TYPE: Record<ListingType, string> = { SEAT: "Accommodation", ROOM: "Room", FLAT: "Apartment", SUBLET: "Room" };
+const ACCOMMODATION_TYPE: Record<ListingType, string> = { SEAT: "Accommodation", ROOM: "Room", FLAT: "Apartment" };
 
 /**
  * Structured data for one ad (RealEstateListing + the place + monthly rent offer), plus breadcrumbs.
@@ -96,7 +93,8 @@ export function listingJsonLd(l: ListingDetailDTO) {
       "@type": "PostalAddress",
       addressLocality: `${l.area.name}, ${SERVICE_AREA.city}`,
       addressRegion: SERVICE_AREA.region,
-      postalCode: SERVICE_AREA.postalCode,
+      // 1229 is only certain inside Bashundhara R/A; nearby areas can have another code.
+      ...(l.area.slug.startsWith("bashundhara") ? { postalCode: SERVICE_AREA.postalCode } : {}),
       addressCountry: SERVICE_AREA.country,
     },
     ...(l.bedrooms != null ? { numberOfBedrooms: l.bedrooms, numberOfRooms: l.bedrooms } : {}),
@@ -123,7 +121,7 @@ export function listingJsonLd(l: ListingDetailDTO) {
       ...(l.expiresAt ? { expires: l.expiresAt } : {}),
       image: l.images.map((i) => i.url),
       inLanguage: "en-BD",
-      audience: { "@type": "PeopleAudience", audienceType: `Bachelors (${GENDER_PREF_LABELS[l.genderPref].en})` },
+      audience: { "@type": "PeopleAudience", audienceType: l.genderPref ? `Bachelors (${GENDER_PREF_LABELS[l.genderPref].en})` : "Bachelors" },
       about: place,
       offers: {
         "@type": "Offer",

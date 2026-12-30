@@ -12,6 +12,8 @@ import type {
   Role,
   TenantPref,
 } from "../constants/enums.js";
+import type { ReportStatus } from "../schemas/engagement.js";
+import type { SupportType } from "../schemas/support.js";
 
 /** Standard API envelope returned by every endpoint. */
 export interface ApiSuccess<T> {
@@ -99,11 +101,13 @@ export interface ListingImageDTO {
 /** Compact listing used in search results and dashboards. */
 export interface ListingCardDTO {
   id: string;
+  ownerId: string;
   slug: string;
   title: string;
   type: ListingType;
   rent: number;
-  genderPref: GenderPref;
+  /** Who the ad is for. null when the viewer is not logged in. */
+  genderPref: GenderPref | null;
   tenantPref: TenantPref;
   availableSeats: number | null;
   availableFrom: string;
@@ -117,6 +121,16 @@ export interface ListingCardDTO {
   expiresAt: string | null;
   viewCount: number;
   rejectionReason: string | null;
+  /** Only while the ad is archived. */
+  archive: {
+    reason: string | null;
+    archivedAt: string | null;
+    /** Set while the owner's request to repost is waiting for an admin. */
+    requestedAt: string | null;
+    requestMessage: string | null;
+    /** Why the last request was declined. */
+    declineReason: string | null;
+  } | null;
 }
 
 export interface ListingDetailDTO extends ListingCardDTO {
@@ -124,7 +138,8 @@ export interface ListingDetailDTO extends ListingCardDTO {
   deposit: number | null;
   serviceCharge: number | null;
   utilitiesIncluded: boolean;
-  areaId: number;
+  /** null only on a draft without an area yet */
+  areaId: number | null;
   /** null when the viewer is not logged in */
   addressLine: string | null;
   lat: string | null;
@@ -162,7 +177,47 @@ export interface AdminStatsDTO {
   listings: Record<ListingStatus, number>;
   newUsersLast7Days: number;
   openReports: number;
+  /** Archived ads whose owner asked to repost. */
+  repostRequests: number;
   pendingPayments: number;
+  /** Open problem reports from the Contact us page. */
+  openSupport: number;
+}
+
+/** Date ranges the dashboard charts offer. */
+export const CHART_DAYS = [7, 30, 90] as const;
+export type ChartDays = (typeof CHART_DAYS)[number];
+
+/** Chart data: every number[] has one value per entry of `days` ("2026-12-28", Bangladesh time, oldest first). */
+export interface OwnerViewsDTO {
+  days: string[];
+  views: number[];
+  /** The landlord's visited ads in this period, most visits first. */
+  ads: { id: string; title: string; views: number }[];
+  /** First day with daily counts; null when nothing has been counted yet. */
+  countedSince: string | null;
+}
+
+export interface AdminChartsDTO {
+  days: string[];
+  views: number[];
+  newTenants: number[];
+  newLandlords: number[];
+  newAds: number[];
+  messages: number[];
+  liveAdsByType: { type: ListingType; count: number }[];
+  topAreas: { name: string; count: number }[];
+  topAds: { slug: string; title: string; views: number }[];
+  reportsByReason: { reason: ReportReason; count: number }[];
+  countedSince: string | null;
+}
+
+export interface SuperAdminChartsDTO {
+  days: string[];
+  adPostIncome: number[];
+  contactPassIncome: number[];
+  totalUsers: number[];
+  incomeByGateway: { gateway: string; amountBdt: number }[];
 }
 
 /** Public fee settings (GET /settings). */
@@ -197,6 +252,10 @@ export interface SuperAdminStatsDTO {
   revenueBdt: { total: number; adPosts: number; contactPasses: number; last30Days: number };
   payments: { pending: number; approved: number; rejected: number };
   activeContactPasses: number;
+  /** Open requests to change a phone number. */
+  openPhoneRequests: number;
+  /** Archived ads whose owner asked to repost. */
+  repostRequests: number;
 }
 
 export interface InquiryDTO {
@@ -222,6 +281,21 @@ export interface ReportDTO {
   /** How many open reports this listing has in total. */
   openReportsForListing: number;
 }
+
+/** A message from the Contact us page, as staff see it. */
+export interface SupportRequestDTO {
+  id: string;
+  type: SupportType;
+  message: string | null;
+  oldPhone: string | null;
+  newPhone: string | null;
+  status: ReportStatus;
+  createdAt: string;
+  user: { id: string; name: string; phone: string; role: Role };
+}
+
+/** The same message, as its sender sees it. */
+export type MySupportRequestDTO = Pick<SupportRequestDTO, "id" | "type" | "message" | "newPhone" | "status" | "createdAt">;
 
 export interface SitemapEntryDTO {
   slug: string;

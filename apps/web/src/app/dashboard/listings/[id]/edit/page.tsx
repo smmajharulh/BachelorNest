@@ -25,12 +25,18 @@ export default async function EditListingPage({ params }: Props) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Edit ad</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{listing.status === "DRAFT" ? "Finish your ad" : "Edit ad"}</h1>
         <StatusBadge status={listing.status} />
       </div>
       {listing.status === "REJECTED" && (
         <Alert>
           Not approved: {listing.rejectionReason ?? "no reason given"}. Fix the issue and save — it will go back for review.
+        </Alert>
+      )}
+      {listing.archive && (
+        <Alert kind="info">
+          Our team archived this ad{listing.archive.reason && `: ${listing.archive.reason}`}. You can fix it here, but it stays hidden
+          until an admin allows it. Ask to repost it from My ads.
         </Alert>
       )}
       <ListingForm areas={areas} amenities={amenities} landmarks={landmarks} initial={listing} />

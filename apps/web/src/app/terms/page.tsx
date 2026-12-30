@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Prose } from "@/components/common/Prose";
 
 export const metadata: Metadata = { title: "Terms of use", alternates: { canonical: "/terms" } };
@@ -28,7 +29,7 @@ export default function TermsPage() {
       <h2>5. Changes</h2>
       <p>We may update these terms. Continued use after an update means you accept the new terms. Paid features, when introduced, will have their own clearly shown prices and conditions.</p>
       <h2>6. Contact</h2>
-      <p>Questions about these terms: contact us through the details on the About page.</p>
+      <p>Questions about these terms: use the <Link href="/contact">Contact us</Link> page.</p>
     </Prose>
   );
 }

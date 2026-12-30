@@ -1,16 +1,28 @@
 import type { Metadata } from "next";
-import type { SiteSettingsDTO, SuperAdminStatsDTO } from "@bachelornest/shared";
+import type { AdminChartsDTO, SiteSettingsDTO, SuperAdminChartsDTO, SuperAdminStatsDTO } from "@bachelornest/shared";
 import { serverApi } from "@/lib/server-api";
 import { formatBdt } from "@/lib/utils";
+import { ActivityCharts } from "@/components/charts/ActivityCharts";
+import { BarList } from "@/components/charts/BarList";
+import { ChartsHeader } from "@/components/charts/ChartsHeader";
+import { DailyChart } from "@/components/charts/DailyChart";
+import { countingNote, parseChartDays } from "@/components/charts/range";
 import { FeeSwitch } from "@/components/superadmin/FeeSwitch";
 import { SettingsForm } from "@/components/superadmin/SettingsForm";
 
 export const metadata: Metadata = { title: "Super admin", robots: { index: false, follow: false } };
 
-export default async function SuperAdminPage() {
-  const [stats, settings] = await Promise.all([
+type Props = { searchParams: Promise<{ days?: string }> };
+
+const GATEWAY_LABELS: Record<string, string> = { bkash: "bKash", nagad: "Nagad" };
+
+export default async function SuperAdminPage({ searchParams }: Props) {
+  const days = parseChartDays((await searchParams).days);
+  const [stats, settings, money, activity] = await Promise.all([
     serverApi<SuperAdminStatsDTO>("/super-admin/stats").then((r) => r.data),
     serverApi<SiteSettingsDTO>("/super-admin/settings").then((r) => r.data),
+    serverApi<SuperAdminChartsDTO>(`/super-admin/charts?days=${days}`).then((r) => r.data).catch(() => null),
+    serverApi<AdminChartsDTO>(`/admin/charts?days=${days}`).then((r) => r.data).catch(() => null),
   ]);
 
   const cards: [string, string | number][] = [
@@ -25,6 +37,8 @@ export default async function SuperAdminPage() {
     ["Admins", stats.usersByRole.ADMIN],
   ];
 
+  const note = activity && countingNote(activity.countedSince, activity.days[0]!);
+
   return (
     <div className="space-y-8">
       <FeeSwitch feesEnabled={settings.feesEnabled} />
@@ -37,6 +51,61 @@ export default async function SuperAdminPage() {
           </div>
         ))}
       </dl>
+
+      {(money || activity) && (
+        <section className="space-y-3">
+          <ChartsHeader title="Income and growth" days={days} basePath="/super-admin" />
+          <div className="grid items-start gap-4 lg:grid-cols-2">
+            {money && (
+              <>
+                <DailyChart
+                  title="Income per day"
+                  subtitle={`Last ${days} days, by the day a payment was approved`}
+                  days={money.days}
+                  format="bdt"
+                  series={[
+                    { name: "Ad posts", values: money.adPostIncome },
+                    { name: "Contact passes", values: money.contactPassIncome },
+                  ]}
+                  emptyText="No income in this period"
+                />
+                <DailyChart
+                  title="Total users"
+                  subtitle="All accounts, at the end of each day"
+                  days={money.days}
+                  kind="line"
+                  headline={money.totalUsers.at(-1)}
+                  series={[{ name: "users", values: money.totalUsers }]}
+                  emptyText="No users yet"
+                />
+              </>
+            )}
+            {activity && <ActivityCharts charts={activity} />}
+            {money && (
+              <BarList
+                title="Income by payment method"
+                subtitle={`Approved in the last ${days} days`}
+                format="bdt"
+                rows={money.incomeByGateway
+                  .map((g) => ({ label: GATEWAY_LABELS[g.gateway] ?? g.gateway, value: g.amountBdt }))
+                  .sort((a, b) => b.value - a.value)}
+                emptyText="No income in this period"
+              />
+            )}
+            <BarList
+              title="Payments by result"
+              subtitle="All time"
+              rows={[
+                { label: "Approved", value: stats.payments.approved },
+                { label: "Waiting to be checked", value: stats.payments.pending },
+                { label: "Rejected", value: stats.payments.rejected },
+              ]}
+              emptyText="No payments yet"
+            />
+          </div>
+          {note && <p className="text-sm text-muted">{note}</p>}
+        </section>
+      )}
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Prices &amp; payment numbers</h2>

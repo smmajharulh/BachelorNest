@@ -15,7 +15,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:py-10 md:grid-cols-[220px_1fr] md:gap-8">
-      <aside className="md:sticky md:top-24 md:self-start">
+      <aside className="min-w-0 md:sticky md:top-24 md:self-start">
         <DashboardNav isAdmin={isStaff(user.role)} isSuperAdmin={user.role === "SUPER_ADMIN"} canPost={canPostAds(user.role)} unread={unread} />
       </aside>
       <div className="min-w-0">{children}</div>

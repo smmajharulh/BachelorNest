@@ -1,7 +1,7 @@
 import type { CreateInquiryInput, InquiryDTO, UpdateInquiryInput } from "@bachelornest/shared";
 import { prisma } from "../../config/db.js";
 import type { AuthUser } from "../../middleware/auth.js";
-import { viewerContactRules } from "../listings/listings.service.js";
+import { genderMismatchError, viewerContactRules } from "../listings/listings.service.js";
 import { ApiError } from "../../utils/ApiError.js";
 
 const DAY = 24 * 60 * 60_000;
@@ -23,9 +23,7 @@ export async function create(listingId: string, user: AuthUser, input: CreateInq
   if (listing.ownerId === user.id) throw ApiError.badRequest("You can't send an inquiry to your own ad");
   const { genderGate: gate, idCardRequired } = await viewerContactRules(listing.genderPref, user);
   if (gate === "NEEDS_GENDER") throw ApiError.forbidden("Set your gender in your profile before contacting this owner.");
-  if (gate === "MISMATCH") {
-    throw ApiError.forbidden(listing.genderPref === "MALE" ? "This ad is for male tenants only." : "This ad is for female tenants only.");
-  }
+  if (gate === "MISMATCH") throw genderMismatchError(listing.genderPref);
   if (idCardRequired) {
     throw ApiError.forbidden("Add your occupation and university / job ID card in your profile before contacting owners.");
   }
