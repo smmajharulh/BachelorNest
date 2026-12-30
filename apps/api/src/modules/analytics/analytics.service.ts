@@ -1,4 +1,4 @@
-import type { AdminChartsDTO, ChartDays, OwnerAdViewsDTO, OwnerViewsDTO, SuperAdminChartsDTO } from "@bachelornest/shared";
+import type { AdminChartsDTO, ChartDays, OwnerViewsDTO, SuperAdminChartsDTO } from "@bachelornest/shared";
 import { prisma } from "../../config/db.js";
 import { Prisma } from "../../generated/prisma/client.js";
 
@@ -68,25 +68,6 @@ export async function ownerViews(ownerId: string, count: ChartDays, adId?: strin
     days,
     views: fill(days, daily),
     ads: ads.map((a) => ({ id: a.id, title: a.title, views: Number(a.n) })),
-    countedSince: since,
-  };
-}
-
-/** Visits per day for every ad of a landlord, in one query. */
-export async function ownerAdViews(ownerId: string, count: ChartDays): Promise<OwnerAdViewsDTO> {
-  const { days } = dayRange(count);
-  const [rows, since] = await Promise.all([
-    prisma.$queryRaw<(DayRow & { id: string })[]>`
-      SELECT v.listingId AS id, DATE_FORMAT(v.day, '%Y-%m-%d') AS day, v.views AS n
-      FROM ListingDailyView v JOIN Listing l ON l.id = v.listingId
-      WHERE l.ownerId = ${ownerId} AND v.day >= ${days[0]}`,
-    countedSince(),
-  ]);
-  const grouped = new Map<string, DayRow[]>();
-  for (const r of rows) grouped.set(r.id, [...(grouped.get(r.id) ?? []), r]);
-  return {
-    days,
-    byAd: Object.fromEntries([...grouped].map(([id, adRows]) => [id, fill(days, adRows)])),
     countedSince: since,
   };
 }

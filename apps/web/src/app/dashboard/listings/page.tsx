@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus } from "lucide-react";
-import type { ListingCardDTO, OwnerAdViewsDTO } from "@bachelornest/shared";
+import type { ListingCardDTO } from "@bachelornest/shared";
 import { canPostAds } from "@bachelornest/shared";
 import { requireUser } from "@/lib/auth";
 import { serverApi } from "@/lib/server-api";
 import { LandlordOnlyNotice } from "@/components/dashboard/LandlordOnlyNotice";
-import { AdViewsChart } from "@/components/charts/AdViewsChart";
-import { countingNote } from "@/components/charts/range";
 import { ListingCard } from "@/components/listings/ListingCard";
 import { ListingActions } from "@/components/dashboard/ListingActions";
 import { Alert } from "@/components/ui/form";
@@ -18,17 +16,13 @@ type Props = { searchParams: Promise<{ created?: string; updated?: string; draft
 
 export default async function MyListingsPage({ searchParams }: Props) {
   const { created, updated, draft } = await searchParams;
-  const [user, listings, visits] = await Promise.all([
+  const [user, listings] = await Promise.all([
     requireUser("/dashboard/listings"),
     serverApi<ListingCardDTO[]>("/listings/mine").then((r) => r.data),
-    // The ads still show if the charts can't load.
-    serverApi<OwnerAdViewsDTO>("/listings/mine/views/by-ad?days=30").then((r) => r.data).catch(() => null),
   ]);
   const canPost = canPostAds(user.role);
   // A tenant who switched from Landlord keeps managing old ads, but can't add new ones.
   if (!canPost && listings.length === 0) return <LandlordOnlyNotice />;
-  const hasPosted = listings.some((l) => l.status !== "DRAFT");
-  const note = visits && hasPosted && countingNote(visits.countedSince, visits.days[0]!);
 
   return (
     <div className="space-y-6">
@@ -58,32 +52,11 @@ export default async function MyListingsPage({ searchParams }: Props) {
           </Link>
         </div>
       ) : (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {listings.map((l) => (
-              <ListingCard
-                key={l.id}
-                listing={l}
-                canSave={false}
-                footer={
-                  <div className="space-y-3">
-                    {visits && l.status !== "DRAFT" && (
-                      <AdViewsChart
-                        days={visits.days}
-                        views={visits.byAd[l.id]}
-                        emptyText={l.publishedAt ? "No visits in this period" : "Starts when your ad goes live"}
-                        // The dashboard has the full graph and table, for landlord accounts only.
-                        href={canPost ? `/dashboard?days=30&ad=${l.id}` : undefined}
-                      />
-                    )}
-                    <ListingActions listing={l} />
-                  </div>
-                }
-              />
-            ))}
-          </div>
-          {note && <p className="text-sm text-muted">{note}</p>}
-        </>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {listings.map((l) => (
+            <ListingCard key={l.id} listing={l} canSave={false} footer={<ListingActions listing={l} />} />
+          ))}
+        </div>
       )}
     </div>
   );

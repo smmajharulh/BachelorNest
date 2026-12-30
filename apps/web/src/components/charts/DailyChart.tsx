@@ -2,7 +2,6 @@
 
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
 import { cn, formatBdt, formatNumber } from "@/lib/utils";
-import { dayLabel } from "./range";
 
 type Series = { name: string; values: number[] };
 type Props = {
@@ -24,6 +23,14 @@ type Props = {
 };
 
 const FILL = ["bg-chart-1", "bg-chart-2"];
+
+const dayLabel = (day: string, weekday = false) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+    ...(weekday ? { weekday: "short" } : {}),
+  });
 
 /** A round axis top and step (whole numbers), at least 4 so tiny counts don't fill the chart. */
 function axis(max: number) {
