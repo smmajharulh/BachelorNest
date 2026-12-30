@@ -23,7 +23,7 @@ import { imageUpload } from "../../middleware/upload.js";
 import { validate } from "../../middleware/validate.js";
 import { created, ok } from "../../utils/response.js";
 import { chartQuery, type ChartQuery } from "../analytics/analytics.query.js";
-import { ownerViews } from "../analytics/analytics.service.js";
+import { ownerAdViews, ownerViews } from "../analytics/analytics.service.js";
 import * as images from "./listings.images.js";
 import * as service from "./listings.service.js";
 
@@ -45,6 +45,11 @@ const myViewsQuery = chartQuery.extend({ ad: z.string().max(191).optional() });
 listingsRouter.get("/mine/views", requireAuth, validate({ query: myViewsQuery }), async (req, res) => {
   const q = res.locals.query as ChartQuery & { ad?: string };
   ok(res, await ownerViews(req.user!.id, q.days, q.ad));
+});
+
+/** Visits per day for each of my ads, for the charts on the ad cards. */
+listingsRouter.get("/mine/views/by-ad", requireAuth, validate({ query: chartQuery }), async (req, res) => {
+  ok(res, await ownerAdViews(req.user!.id, (res.locals.query as ChartQuery).days));
 });
 
 listingsRouter.get("/:id/edit", requireAuth, async (req, res) => {

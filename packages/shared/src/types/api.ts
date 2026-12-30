@@ -198,6 +198,14 @@ export interface OwnerViewsDTO {
   countedSince: string | null;
 }
 
+/** Visits per day for each of the landlord's ads, for the small charts on the ad cards. */
+export interface OwnerAdViewsDTO {
+  days: string[];
+  /** Ad id → one number per day. Ads without visits in this period are left out. */
+  byAd: Record<string, number[]>;
+  countedSince: string | null;
+}
+
 export interface AdminChartsDTO {
   days: string[];
   views: number[];
