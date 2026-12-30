@@ -77,7 +77,7 @@ export function UserControls({
               { isBanned: !isBanned },
               isBanned
                 ? undefined
-                : { title: `Ban ${name}?`, text: "They are logged out everywhere and their ads are hidden.", action: "Ban", danger: true },
+                : { title: `Ban ${name}?`, text: "They are logged out everywhere and all their ads are archived.", action: "Ban", danger: true },
             )
           }
         >

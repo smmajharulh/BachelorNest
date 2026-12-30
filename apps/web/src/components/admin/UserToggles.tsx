@@ -32,7 +32,7 @@ export function UserToggles({ userId, isBanned }: { userId: string; isBanned: bo
             { isBanned: !isBanned },
             isBanned
               ? undefined
-              : { title: "Ban this user?", text: "They will be logged out and their live ads hidden.", action: "Ban", danger: true },
+              : { title: "Ban this user?", text: "They will be logged out and all their ads archived.", action: "Ban", danger: true },
           )
         }
       >

@@ -68,8 +68,9 @@ const NOT_ARCHIVED = {
 async function restoreArchived(id: string) {
   const l = await prisma.listing.findUniqueOrThrow({
     where: { id },
-    select: { publishedAt: true, expiresAt: true, owner: { select: { role: true } } },
+    select: { publishedAt: true, expiresAt: true, owner: { select: { role: true, isBanned: true } } },
   });
+  if (l.owner.isBanned) throw ApiError.badRequest("This ad's owner is banned. Unban them first.");
   const now = new Date();
   const running = !!l.publishedAt && !!l.expiresAt && l.expiresAt > now;
   const mustPay =
@@ -179,16 +180,19 @@ export async function updateUser(adminId: string, id: string, data: { isBanned: 
   // Only the super admin manages admin accounts.
   if (isStaff(target.role)) throw ApiError.forbidden("Only the super admin can change admin accounts.");
   const user = await prisma.user.update({ where: { id }, data, select: { id: true, isBanned: true } });
-  if (data.isBanned) await suspendUser(id);
+  if (data.isBanned) await suspendUser(adminId, id);
   return user;
 }
 
-/** Log the user out everywhere and hide their ads. */
-export async function suspendUser(id: string) {
+/**
+ * Log the user out everywhere and archive every ad they posted (drafts were never public). Unbanning doesn't put
+ * the ads back: the owner asks to repost them, or an admin does it.
+ */
+export async function suspendUser(adminId: string, id: string) {
   await prisma.refreshToken.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
   await prisma.listing.updateMany({
-    where: { ownerId: id, status: { in: ["ACTIVE", "PENDING", "AWAITING_PAYMENT"] } },
-    data: { status: "REJECTED", rejectionReason: "Account suspended" },
+    where: { ownerId: id, status: { notIn: ["ARCHIVED", "DRAFT"] } },
+    data: { ...NOT_ARCHIVED, status: "ARCHIVED", archivedAt: new Date(), archivedById: adminId, archiveReason: "Account suspended" },
   });
 }
 

@@ -89,7 +89,7 @@ export async function updateUser(superAdminId: string, id: string, input: SuperA
     },
     select: { id: true, role: true, isBanned: true, isVerifiedOwner: true, email: true },
   });
-  if (input.isBanned) await suspendUser(id);
+  if (input.isBanned) await suspendUser(superAdminId, id);
   return user;
 }
 
