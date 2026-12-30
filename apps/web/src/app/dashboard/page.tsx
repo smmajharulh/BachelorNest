@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { serverApi } from "@/lib/server-api";
 import { BarList } from "@/components/charts/BarList";
 import { ChartsHeader } from "@/components/charts/ChartsHeader";
+import { VerifiedTick } from "@/components/common/VerifiedTick";
 import { DailyChart } from "@/components/charts/DailyChart";
 import { countingNote, parseChartDays } from "@/components/charts/range";
 
@@ -47,7 +48,7 @@ export default async function DashboardPage({ searchParams }: Props) {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Hi, {user.name.split(" ")[0]} 👋</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Hi, {user.name.split(" ")[0]}{user.isVerifiedOwner && <VerifiedTick />} 👋</h1>
         <p className="text-muted">Here&apos;s what&apos;s happening with your account.</p>
       </div>
 

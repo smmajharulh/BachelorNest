@@ -64,7 +64,7 @@ export default async function AdminPaymentsPage({ searchParams }: Props) {
                     </span>
                   </p>
                   <p className="text-muted">
-                    From {p.senderPhone} · by {p.user?.name} ({p.user?.phone}, {p.user?.role.toLowerCase()}) · {timeAgo(p.createdAt)}
+                    From {p.senderPhone} · {p.user ? `by ${p.user.name} (${p.user.phone}, ${p.user.role.toLowerCase()})` : "deleted account"} · {timeAgo(p.createdAt)}
                   </p>
                   {p.listing && (
                     <p className="text-muted">

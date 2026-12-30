@@ -3,14 +3,16 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import { useConfirm, type ConfirmOptions } from "@/components/common/ConfirmProvider";
 import { Button } from "@/components/ui/form";
 
 export function ReportActions({ reportId }: { reportId: string }) {
   const router = useRouter();
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
 
-  async function resolve(body: { status: "RESOLVED" | "DISMISSED"; rejectListing?: boolean; note?: string }, confirmText?: string) {
-    if (confirmText && !window.confirm(confirmText)) return;
+  async function resolve(body: { status: "RESOLVED" | "DISMISSED"; rejectListing?: boolean; note?: string }, ask?: ConfirmOptions) {
+    if (ask && !(await confirm(ask))) return;
     setBusy(true);
     try {
       await api(`/admin/reports/${reportId}`, { method: "PATCH", json: body });
@@ -29,7 +31,12 @@ export function ReportActions({ reportId }: { reportId: string }) {
         onClick={() =>
           resolve(
             { status: "RESOLVED", rejectListing: true, note: "Removed after user reports" },
-            "Take this ad down? The owner will see it as rejected and can edit it to resubmit.",
+            {
+              title: "Take this ad down?",
+              text: "The owner will see it as rejected and can edit it to resubmit.",
+              action: "Remove ad",
+              danger: true,
+            },
           )
         }
       >

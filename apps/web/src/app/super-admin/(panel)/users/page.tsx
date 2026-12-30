@@ -4,6 +4,7 @@ import { ROLES, type Role } from "@bachelornest/shared";
 import { serverApi } from "@/lib/server-api";
 import { cn, formatDate } from "@/lib/utils";
 import { Pagination } from "@/components/common/Pagination";
+import { VerifiedTick } from "@/components/common/VerifiedTick";
 import { inputClass } from "@/components/ui/form";
 import { EmailControl, UserControls } from "@/components/superadmin/UserControls";
 
@@ -38,7 +39,9 @@ export default async function SuperAdminUsersPage({ searchParams }: Props) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted">
-        Promote anyone to admin, demote admins, ban or unban any account. To let an existing account (for example one
+        Promote anyone to admin, demote admins, ban or unban any account. To delete one, click the name and use
+        Delete beside Save changes. Verify gives someone the blue tick that everyone
+        sees next to their name; only you can give or remove it. To let an existing account (for example one
         you created for a landlord) sign in with Google, set its Google email — it links on their first Google sign-in. Changes apply immediately — a demoted or banned admin
         loses admin pages on their next click.
       </p>
@@ -86,6 +89,7 @@ export default async function SuperAdminUsersPage({ searchParams }: Props) {
                     {u.role === "SUPER_ADMIN" ? u.name : (
                       <Link href={`/admin/users/${u.id}`} className="hover:text-brand-700 hover:underline" title="Edit profile">{u.name}</Link>
                     )}
+                    {u.isVerifiedOwner && <VerifiedTick />}
                     {u.isBanned && <span className="ml-2 rounded bg-red-600 px-1.5 text-xs font-bold text-white">BANNED</span>}
                   </td>
                   <td className="px-4 py-2.5 font-mono">{u.phone}</td>

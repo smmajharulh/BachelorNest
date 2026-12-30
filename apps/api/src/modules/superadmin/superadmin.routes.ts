@@ -66,3 +66,9 @@ superAdminRouter.get("/users", validate({ query: userQuery }), async (_req, res)
 superAdminRouter.patch("/users/:id", validate({ body: superAdminUserUpdateSchema }), async (req, res) => {
   ok(res, await service.updateUser(req.user!.id, param(req, "id"), res.locals.body as SuperAdminUserUpdateInput));
 });
+
+/** Deletes an account for good, with its ads, messages and photos. */
+superAdminRouter.delete("/users/:id", async (req, res) => {
+  await service.deleteUser(req.user!.id, param(req, "id"));
+  ok(res, { deleted: true });
+});

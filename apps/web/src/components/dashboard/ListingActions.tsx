@@ -5,18 +5,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ListingCardDTO } from "@bachelornest/shared";
 import { api, ApiClientError } from "@/lib/api";
+import { useConfirm, type ConfirmOptions } from "@/components/common/ConfirmProvider";
 import { Button, inputClass } from "@/components/ui/form";
 import { StatusBadge } from "./StatusBadge";
 
 export function ListingActions({ listing }: { listing: ListingCardDTO }) {
   const router = useRouter();
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [asking, setAsking] = useState(false);
   const [message, setMessage] = useState("");
 
-  async function act(fn: () => Promise<unknown>, confirmText?: string) {
-    if (confirmText && !window.confirm(confirmText)) return;
+  async function act(fn: () => Promise<unknown>, ask?: ConfirmOptions) {
+    if (ask && !(await confirm(ask))) return;
     setBusy(true);
     setError(undefined);
     try {
@@ -83,7 +85,14 @@ export function ListingActions({ listing }: { listing: ListingCardDTO }) {
             <button
               className={`${btn} text-red-600`}
               disabled={busy}
-              onClick={() => act(() => api(`/listings/${listing.id}`, { method: "DELETE" }), `Delete this ${listing.status === "DRAFT" ? "draft" : "ad"} permanently? This can't be undone.`)}
+              onClick={() =>
+                act(() => api(`/listings/${listing.id}`, { method: "DELETE" }), {
+                  title: `Delete this ${listing.status === "DRAFT" ? "draft" : "ad"} permanently?`,
+                  text: "This can't be undone.",
+                  action: "Delete",
+                  danger: true,
+                })
+              }
             >
               Delete
             </button>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Role } from "@bachelornest/shared";
 import { api, ApiClientError } from "@/lib/api";
+import { useConfirm, type ConfirmOptions } from "@/components/common/ConfirmProvider";
 
 type Editable = "TENANT" | "LANDLORD" | "ADMIN";
 
@@ -21,11 +22,12 @@ export function UserControls({
   isVerifiedOwner: boolean;
 }) {
   const router = useRouter();
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
-  async function patch(data: { role?: Editable; isBanned?: boolean; isVerifiedOwner?: boolean }, confirmText?: string) {
-    if (confirmText && !window.confirm(confirmText)) return router.refresh();
+  async function patch(data: { role?: Editable; isBanned?: boolean; isVerifiedOwner?: boolean }, ask?: ConfirmOptions) {
+    if (ask && !(await confirm(ask))) return router.refresh();
     setBusy(true);
     setError(undefined);
     try {
@@ -40,13 +42,13 @@ export function UserControls({
 
   function changeRole(next: Editable) {
     if (next === role) return;
-    const text =
+    const ask: ConfirmOptions | undefined =
       next === "ADMIN"
-        ? `Make ${name} an ADMIN? They can moderate ads, check payments and ban users.`
+        ? { title: `Make ${name} an admin?`, text: "They can moderate ads, check payments and ban users.", action: "Make admin" }
         : role === "ADMIN"
-          ? `Remove admin rights from ${name}? They become a ${next.toLowerCase()}.`
+          ? { title: `Remove admin rights from ${name}?`, text: `They become a ${next.toLowerCase()}.`, action: "Remove rights", danger: true }
           : undefined;
-    void patch({ role: next }, text);
+    void patch({ role: next }, ask);
   }
 
   const btn = "rounded-md border border-border px-2 py-1 text-xs font-semibold hover:bg-surface disabled:opacity-50";
@@ -71,7 +73,12 @@ export function UserControls({
           className={`${btn} ${isBanned ? "" : "text-red-600"}`}
           disabled={busy}
           onClick={() =>
-            patch({ isBanned: !isBanned }, isBanned ? undefined : `Ban ${name}? They are logged out everywhere and their ads are hidden.`)
+            patch(
+              { isBanned: !isBanned },
+              isBanned
+                ? undefined
+                : { title: `Ban ${name}?`, text: "They are logged out everywhere and their ads are hidden.", action: "Ban", danger: true },
+            )
           }
         >
           {isBanned ? "Unban" : "Ban"}
@@ -86,23 +93,25 @@ export function UserControls({
 export function EmailControl({ userId, name, email, linked }: { userId: string; name: string; email: string | null; linked: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
 
   async function edit() {
     const next = window.prompt(`Google email for ${name} (leave empty to remove):`, email ?? "");
     if (next === null || next.trim() === (email ?? "")) return;
     setBusy(true);
+    setError(undefined);
     try {
       await api(`/super-admin/users/${userId}`, { method: "PATCH", json: { email: next.trim() } });
       router.refresh();
     } catch (e) {
-      window.alert(e instanceof ApiClientError ? (Object.values(e.fieldErrors)[0]?.[0] ?? e.message) : "Failed");
+      setError(e instanceof ApiClientError ? (Object.values(e.fieldErrors)[0]?.[0] ?? e.message) : "Failed");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="flex items-center gap-1.5 whitespace-nowrap">
+    <div className="flex flex-wrap items-center gap-1.5 whitespace-nowrap">
       <span className={email ? "" : "text-muted"}>{email ?? "—"}</span>
       {email && (
         <span
@@ -115,6 +124,7 @@ export function EmailControl({ userId, name, email, linked }: { userId: string; 
       <button className="text-xs font-semibold text-brand-700 hover:underline disabled:opacity-50" disabled={busy} onClick={edit}>
         {email ? "Change" : "Set"}
       </button>
+      {error && <p role="alert" className="basis-full text-xs whitespace-normal text-red-600">{error}</p>}
     </div>
   );
 }

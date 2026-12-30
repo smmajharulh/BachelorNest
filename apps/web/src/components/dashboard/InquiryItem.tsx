@@ -7,6 +7,7 @@ import { MessageCircle, Phone } from "lucide-react";
 import type { InquiryDTO } from "@bachelornest/shared";
 import { api } from "@/lib/api";
 import { cn, timeAgo, whatsappLink } from "@/lib/utils";
+import { VerifiedTick } from "@/components/common/VerifiedTick";
 import { imageUrl } from "@/lib/image-url";
 
 const statusStyle: Record<InquiryDTO["status"], string> = {
@@ -50,6 +51,7 @@ export function InquiryItem({ inquiry, mode }: { inquiry: InquiryDTO; mode: "rec
           <div className="flex flex-wrap items-center gap-2">
             <p className="font-semibold">
               {mode === "received" ? i.sender?.name : `To ${i.owner?.name}`}
+              {(mode === "received" ? i.sender : i.owner)?.isVerified && <VerifiedTick />}
             </p>
             <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", statusStyle[status])}>{statusLabel[status]}</span>
             <span className="text-xs text-muted">{timeAgo(i.createdAt)}</span>

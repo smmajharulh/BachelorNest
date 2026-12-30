@@ -35,7 +35,7 @@ const staffSelect = {
   user: { select: { id: true, name: true, phone: true, role: true } },
 } satisfies Prisma.PaymentSelect;
 
-function toDTO(p: Prisma.PaymentGetPayload<{ select: typeof paymentSelect }> & { user?: PaymentDTO["user"] }): PaymentDTO {
+function toDTO(p: Prisma.PaymentGetPayload<{ select: typeof paymentSelect }> & { user?: PaymentDTO["user"] | null }): PaymentDTO {
   return {
     id: p.id,
     purpose: p.purpose,
@@ -146,6 +146,8 @@ export async function review(reviewerId: string, id: string, input: ReviewPaymen
     if (input.action === "REJECT") {
       return tx.payment.update({ where: { id }, data: { status: "FAILED", adminNote: input.note, ...reviewed }, select: { id: true, status: true } });
     }
+
+    if (!p.userId) throw ApiError.badRequest("This person's account was deleted. Send the money back and reject the payment.");
 
     if (p.purpose === "AD_POST" && p.listingId) {
       const l = await tx.listing.findUnique({ where: { id: p.listingId }, select: { status: true, publishedAt: true } });

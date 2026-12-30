@@ -3,19 +3,29 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiClientError } from "@/lib/api";
+import { useConfirm } from "@/components/common/ConfirmProvider";
 import { Button } from "@/components/ui/form";
 
 const QUICK = ["Transaction ID not found", "Amount doesn't match", "Transaction ID already used"];
 
 export function PaymentReviewButtons({ paymentId, summary }: { paymentId: string; summary: string }) {
   const router = useRouter();
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string>();
 
   async function send(body: { action: "APPROVE" } | { action: "REJECT"; note: string }) {
-    if (body.action === "APPROVE" && !window.confirm(`Approve ${summary}?\n\nOnly approve after you see this money in your bKash/Nagad account.`)) return;
+    if (
+      body.action === "APPROVE" &&
+      !(await confirm({
+        title: `Approve ${summary}?`,
+        text: "Only approve after you see this money in your bKash/Nagad account.",
+        action: "Approve",
+      }))
+    )
+      return;
     setBusy(true);
     setError(undefined);
     try {

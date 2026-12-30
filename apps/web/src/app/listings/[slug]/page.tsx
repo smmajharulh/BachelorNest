@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import {
-  BadgeCheck,
   Bath,
   BedDouble,
   Building2,
@@ -27,6 +26,7 @@ import {
   type ListingDetailDTO,
 } from "@bachelornest/shared";
 import { ApiClientError, api } from "@/lib/api";
+import { VerifiedTick } from "@/components/common/VerifiedTick";
 import { serverApi } from "@/lib/server-api";
 import { getSiteSettings } from "@/lib/settings";
 import { formatBdt, formatDate, formatDayMonth, formatNumber, isAvailableNow, timeAgo, whatsappLink } from "@/lib/utils";
@@ -241,9 +241,9 @@ export default async function ListingDetailPage({ params }: Props) {
                 {l.owner.name.charAt(0).toUpperCase()}
               </span>
               <div>
-                <p className="flex items-center gap-1 font-semibold">
+                <p className="font-semibold">
                   {l.owner.name}
-                  {l.owner.isVerifiedOwner && <BadgeCheck className="size-4 text-brand-600" aria-label={d.verifiedOwner} />}
+                  {l.owner.isVerifiedOwner && <VerifiedTick label={d.verified} />}
                 </p>
                 <p className="text-xs text-muted">{fmt(d.memberSince, { date: formatDate(l.owner.memberSince, locale) })}</p>
               </div>

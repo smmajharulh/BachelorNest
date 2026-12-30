@@ -3,20 +3,37 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import { useConfirm } from "@/components/common/ConfirmProvider";
 import { Button } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 
 /** The big "make the website free" button. */
 export function FeeSwitch({ feesEnabled }: { feesEnabled: boolean }) {
   const router = useRouter();
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
   async function toggle() {
-    const msg = feesEnabled
-      ? "Make BachelorNest free for everyone?\n\n• Landlords post ads without paying\n• Every logged-in user sees landlords' phone and address\n• Ads waiting for payment move on (new ones to review, reposts straight back live)"
-      : "Turn fees back on?\n\n• New ads and reposts need a payment\n• Contact details need a contact pass";
-    if (!window.confirm(msg)) return;
+    const effects = feesEnabled
+      ? [
+          "Landlords post ads without paying",
+          "Every logged-in user sees landlords' phone and address",
+          "Ads waiting for payment move on (new ones to review, reposts straight back live)",
+        ]
+      : ["New ads and reposts need a payment", "Contact details need a contact pass"];
+    const yes = await confirm({
+      title: feesEnabled ? "Make BachelorNest free for everyone?" : "Turn fees back on?",
+      text: (
+        <ul className="list-disc space-y-1 pl-4">
+          {effects.map((e) => (
+            <li key={e}>{e}</li>
+          ))}
+        </ul>
+      ),
+      action: feesEnabled ? "Make it free" : "Turn fees on",
+    });
+    if (!yes) return;
     setBusy(true);
     setError(undefined);
     try {

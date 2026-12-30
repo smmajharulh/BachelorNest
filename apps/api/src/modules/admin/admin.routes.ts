@@ -92,7 +92,8 @@ adminRouter.get("/users", validate({ query: userQuery }), async (_req, res) => {
   ok(res, items, meta);
 });
 
-const userUpdate = z.object({ isBanned: z.boolean().optional(), isVerifiedOwner: z.boolean().optional() });
+// No verifying here: only the super admin gives the blue tick (/super-admin/users/:id).
+const userUpdate = z.object({ isBanned: z.boolean() });
 adminRouter.patch("/users/:id", validate({ body: userUpdate }), async (req, res) => {
   ok(res, await service.updateUser(req.user!.id, param(req, "id"), res.locals.body as z.infer<typeof userUpdate>));
 });

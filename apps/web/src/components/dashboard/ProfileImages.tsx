@@ -8,6 +8,7 @@ import { api, ApiClientError, PUBLIC_API_URL } from "@/lib/api";
 import { compressImage } from "@/lib/compress-image";
 import { imageUrl } from "@/lib/image-url";
 import { formatDate } from "@/lib/utils";
+import { useConfirm } from "@/components/common/ConfirmProvider";
 import { Alert } from "@/components/ui/form";
 
 const ACCEPT = "image/*,.heic,.heif";
@@ -23,6 +24,7 @@ const errorText = (err: unknown) => (err instanceof ApiClientError ? err.message
 /** Optional profile photo. */
 export function AvatarUpload({ user, adminUserId }: { user: MeDTO; adminUserId?: string }) {
   const router = useRouter();
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -71,8 +73,8 @@ export function AvatarUpload({ user, adminUserId }: { user: MeDTO; adminUserId?:
             )}
             {!user.avatarUrl && adminUserId && <span className="text-sm text-muted">No photo</span>}
             {user.avatarUrl && (
-              <button type="button" disabled={busy} onClick={() => {
-                  if (adminUserId && !window.confirm("Remove this person's profile photo?")) return;
+              <button type="button" disabled={busy} onClick={async () => {
+                  if (adminUserId && !(await confirm({ title: "Remove this person's profile photo?", action: "Remove", danger: true }))) return;
                   void run(() => api(adminUserId ? `/admin/users/${adminUserId}/avatar` : "/users/me/avatar", { method: "DELETE" }));
                 }} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-surface hover:text-foreground">
                 <Trash2 className="size-4" aria-hidden /> Remove
@@ -92,6 +94,7 @@ export function AvatarUpload({ user, adminUserId }: { user: MeDTO; adminUserId?:
  */
 export function IdCardUpload({ user, occupation, adminUserId }: { user: MeDTO; occupation: Occupation | ""; adminUserId?: string }) {
   const router = useRouter();
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [version, setVersion] = useState(user.idCardUploadedAt ?? "");
@@ -100,7 +103,13 @@ export function IdCardUpload({ user, occupation, adminUserId }: { user: MeDTO; o
   const cardUrl = `${PUBLIC_API_URL}${adminUserId ? `/admin/users/${adminUserId}` : "/users/me"}/id-card?v=${encodeURIComponent(version)}`;
 
   async function removeCard() {
-    if (!window.confirm("Remove this ID card? The tenant will have to upload a new one before contacting owners.")) return;
+    const yes = await confirm({
+      title: "Remove this ID card?",
+      text: "The tenant will have to upload a new one before contacting owners.",
+      action: "Remove",
+      danger: true,
+    });
+    if (!yes) return;
     setBusy(true);
     setError(undefined);
     try {

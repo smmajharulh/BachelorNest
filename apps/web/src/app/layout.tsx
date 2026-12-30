@@ -5,6 +5,7 @@ import { Footer } from "@/components/layout/Footer";
 import { I18nProvider } from "@/i18n/client";
 import { Analytics } from "@/components/analytics/Analytics";
 import { getLocale } from "@/i18n/server";
+import { ConfirmProvider } from "@/components/common/ConfirmProvider";
 import { FavoritesProvider } from "@/components/listings/FavoritesProvider";
 import { MismatchAlertProvider } from "@/components/listings/MismatchAlertProvider";
 import { isStaff } from "@bachelornest/shared";
@@ -79,7 +80,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <Navbar />
           <FavoritesProvider savedIds={savedIds}>
             <MismatchAlertProvider viewer={viewer}>
-              <main className="flex-1">{children}</main>
+              <ConfirmProvider>
+                <main className="flex-1">{children}</main>
+              </ConfirmProvider>
             </MismatchAlertProvider>
           </FavoritesProvider>
           <Footer />

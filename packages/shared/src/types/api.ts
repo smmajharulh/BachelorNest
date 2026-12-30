@@ -75,6 +75,7 @@ export interface MeDTO {
   avatarUrl: string | null;
   bio: string | null;
   isPhoneVerified: boolean;
+  /** Has the blue tick. Given by the super admin, to any kind of account. */
   isVerifiedOwner: boolean;
   isBanned: boolean;
   createdAt: string;
@@ -243,7 +244,7 @@ export interface PaymentDTO {
   createdAt: string;
   reviewedAt: string | null;
   listing: { id: string; slug: string; title: string; status: ListingStatus } | null;
-  /** Present in staff lists. */
+  /** Present in staff lists, unless the account was deleted. */
   user?: { id: string; name: string; phone: string; role: Role };
 }
 
@@ -265,9 +266,9 @@ export interface InquiryDTO {
   createdAt: string;
   listing: { id: string; slug: string; title: string; coverUrl: string | null };
   /** Present in the landlord's inbox. Phone only if the sender chose to share it. */
-  sender?: { id: string; name: string; phone: string | null };
+  sender?: { id: string; name: string; phone: string | null; isVerified: boolean };
   /** Present in the tenant's "sent" list. */
-  owner?: { name: string };
+  owner?: { name: string; isVerified: boolean };
 }
 
 export interface ReportDTO {

@@ -2,6 +2,7 @@ import { ROLES, type Role, type SuperAdminStatsDTO, type SuperAdminUserUpdateInp
 import { prisma } from "../../config/db.js";
 import { ApiError } from "../../utils/ApiError.js";
 import { paginationMeta } from "../../utils/response.js";
+import { deleteImages } from "../../lib/storage/index.js";
 import { suspendUser } from "../admin/admin.service.js";
 
 export async function stats(): Promise<SuperAdminStatsDTO> {
@@ -90,4 +91,42 @@ export async function updateUser(superAdminId: string, id: string, input: SuperA
   });
   if (input.isBanned) await suspendUser(id);
   return user;
+}
+
+/**
+ * Deletes an account for good. Its ads, messages, saved places, reports, support requests and logins go with it
+ * (onDelete: Cascade), and so do its photos and ID card. Payments stay, without a user, so income totals don't change.
+ */
+export async function deleteUser(superAdminId: string, id: string) {
+  if (id === superAdminId) throw ApiError.badRequest("You can't delete your own account.");
+  const target = await prisma.user.findUnique({
+    where: { id },
+    select: {
+      role: true,
+      phone: true,
+      avatarPublicId: true,
+      avatarStorage: true,
+      idCardPublicId: true,
+      idCardStorage: true,
+      listings: { select: { images: { select: { publicId: true, storage: true } } } },
+    },
+  });
+  if (!target) throw ApiError.notFound("User not found");
+  if (target.role === "SUPER_ADMIN") throw ApiError.forbidden("Super admin accounts can only be changed from the server.");
+
+  await prisma.$transaction([
+    // Before the delete, so it fails instead of losing payments if the database isn't migrated yet.
+    prisma.payment.updateMany({ where: { userId: id }, data: { userId: null } }),
+    prisma.otpCode.deleteMany({ where: { phone: target.phone } }),
+    prisma.user.delete({ where: { id } }),
+  ]);
+
+  // Files last: if the delete above fails, nothing is lost.
+  await deleteImages([
+    ...target.listings.flatMap((l) => l.images),
+    ...(target.avatarPublicId && target.avatarStorage ? [{ storage: target.avatarStorage, publicId: target.avatarPublicId }] : []),
+    ...(target.idCardPublicId && target.idCardStorage
+      ? [{ storage: target.idCardStorage, publicId: target.idCardPublicId, private: true }]
+      : []),
+  ]);
 }

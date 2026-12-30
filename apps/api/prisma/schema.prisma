@@ -126,7 +126,7 @@ model User {
   avatarUrl       String?  @db.VarChar(500)
   bio             String?  @db.VarChar(500)
   isPhoneVerified Boolean  @default(false)
-  isVerifiedOwner Boolean  @default(false) // manual "verified landlord" badge
+  isVerifiedOwner Boolean  @default(false) // blue tick, given by the super admin to any account
   isBanned        Boolean  @default(false)
   lastLoginAt     DateTime?
   passwordHash    String?  @db.VarChar(255) // super admin only (password login)
@@ -435,7 +435,7 @@ model Subscription {
 
 model Payment {
   id             String         @id @default(cuid())
-  userId         String
+  userId         String? // null once the user was deleted: the payment record stays
   subscriptionId String?
   purpose        PaymentPurpose
   listingId      String? // for AD_POST
@@ -451,7 +451,7 @@ model Payment {
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @default(now()) @updatedAt
 
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
   listing      Listing?      @relation(fields: [listingId], references: [id], onDelete: SetNull)
   subscription Subscription? @relation(fields: [subscriptionId], references: [id])
 

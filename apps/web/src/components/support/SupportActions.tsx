@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ResolveSupportRequestInput } from "@bachelornest/shared";
 import { api, ApiClientError } from "@/lib/api";
+import { useConfirm } from "@/components/common/ConfirmProvider";
 import { Button } from "@/components/ui/form";
 
 /** Resolve / dismiss buttons. `endpoint` is the staff list the request belongs to. */
@@ -19,11 +20,12 @@ export function SupportActions({
   confirmText?: string;
 }) {
   const router = useRouter();
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
   async function resolve(status: ResolveSupportRequestInput["status"]) {
-    if (status === "RESOLVED" && confirmText && !window.confirm(confirmText)) return;
+    if (status === "RESOLVED" && confirmText && !(await confirm({ title: confirmText, action: resolveLabel }))) return;
     setBusy(true);
     setError(undefined);
     try {

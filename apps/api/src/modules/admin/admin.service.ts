@@ -172,17 +172,13 @@ export async function listUsers(q: string | undefined, page: number, limit: numb
   return { items: rows, meta: paginationMeta(page, limit, total) };
 }
 
-export async function updateUser(
-  adminId: string,
-  id: string,
-  data: { isBanned?: boolean; isVerifiedOwner?: boolean },
-) {
+export async function updateUser(adminId: string, id: string, data: { isBanned: boolean }) {
   if (id === adminId && data.isBanned) throw ApiError.badRequest("You can't ban yourself");
   const target = await prisma.user.findUnique({ where: { id }, select: { role: true } });
   if (!target) throw ApiError.notFound("User not found");
   // Only the super admin manages admin accounts.
   if (isStaff(target.role)) throw ApiError.forbidden("Only the super admin can change admin accounts.");
-  const user = await prisma.user.update({ where: { id }, data, select: { id: true, isBanned: true, isVerifiedOwner: true } });
+  const user = await prisma.user.update({ where: { id }, data, select: { id: true, isBanned: true } });
   if (data.isBanned) await suspendUser(id);
   return user;
 }

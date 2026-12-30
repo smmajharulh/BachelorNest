@@ -12,7 +12,16 @@ import { Alert, Button, Field, inputClass } from "@/components/ui/form";
  * The profile form. With `adminUserId` an admin edits someone else's profile: it saves to the admin API,
  * the mobile number becomes editable, and photos can be viewed/removed but not uploaded.
  */
-export function ProfileForm({ user, adminUserId }: { user: MeDTO; adminUserId?: string }) {
+export function ProfileForm({
+  user,
+  adminUserId,
+  actions,
+}: {
+  user: MeDTO;
+  adminUserId?: string;
+  /** More buttons beside "Save changes". */
+  actions?: React.ReactNode;
+}) {
   const router = useRouter();
   const isAdmin = !!adminUserId;
   const endpoint = isAdmin ? `/admin/users/${adminUserId}/profile` : "/users/me";
@@ -176,9 +185,12 @@ export function ProfileForm({ user, adminUserId }: { user: MeDTO; adminUserId?: 
           </div>
         </fieldset>
       )}
-      <Button type="submit" loading={saving}>
-        {isAdmin ? "Save changes" : "Save profile"}
-      </Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" loading={saving}>
+          {isAdmin ? "Save changes" : "Save profile"}
+        </Button>
+        {actions}
+      </div>
     </form>
   );
 }

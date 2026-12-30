@@ -43,6 +43,7 @@ export function Button({
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "danger" | "ghost";
   loading?: boolean;
+  ref?: React.Ref<HTMLButtonElement>;
 }) {
   return (
     <button

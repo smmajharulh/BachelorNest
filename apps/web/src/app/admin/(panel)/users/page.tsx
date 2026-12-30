@@ -6,6 +6,7 @@ import { serverApi } from "@/lib/server-api";
 import { formatDate } from "@/lib/utils";
 import { UserToggles } from "@/components/admin/UserToggles";
 import { Pagination } from "@/components/common/Pagination";
+import { VerifiedTick } from "@/components/common/VerifiedTick";
 import { inputClass } from "@/components/ui/form";
 
 export const metadata: Metadata = { title: "Admin · Users" };
@@ -55,6 +56,7 @@ export default async function AdminUsersPage({ searchParams }: Props) {
               <tr key={u.id} className={u.isBanned ? "opacity-60" : undefined}>
                 <td className="px-4 py-2.5 font-medium">
                   <Link href={`/admin/users/${u.id}`} className="hover:text-brand-700 hover:underline">{u.name}</Link>
+                  {u.isVerifiedOwner && <VerifiedTick />}
                 </td>
                 <td className="px-4 py-2.5 font-mono">{u.phone}</td>
                 <td className="px-4 py-2.5">{u.role}</td>
@@ -75,7 +77,7 @@ export default async function AdminUsersPage({ searchParams }: Props) {
                       <Link href={`/admin/users/${u.id}`} className="rounded-md border border-border px-2 py-1 text-xs font-semibold whitespace-nowrap hover:bg-surface">
                         Edit profile
                       </Link>
-                      <UserToggles userId={u.id} isBanned={u.isBanned} isVerifiedOwner={u.isVerifiedOwner} />
+                      <UserToggles userId={u.id} isBanned={u.isBanned} />
                     </div>
                   )}
                 </td>

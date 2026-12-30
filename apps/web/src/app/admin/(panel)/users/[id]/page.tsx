@@ -6,7 +6,9 @@ import { isStaff, type MeDTO } from "@bachelornest/shared";
 import { getCurrentUser } from "@/lib/auth";
 import { serverApi } from "@/lib/server-api";
 import { formatDate } from "@/lib/utils";
+import { VerifiedTick } from "@/components/common/VerifiedTick";
 import { ProfileForm } from "@/components/dashboard/ProfileForm";
+import { DeleteUserButton } from "@/components/superadmin/DeleteUserButton";
 import { Alert } from "@/components/ui/form";
 
 export const metadata: Metadata = { title: "Admin · Edit profile" };
@@ -33,13 +35,18 @@ export default async function AdminEditUserPage({ params }: Props) {
   const canEdit =
     !isStaff(user.role) || (user.role === "ADMIN" && me?.role === "SUPER_ADMIN") || me?.id === user.id;
 
+  const canDelete = me?.role === "SUPER_ADMIN" && user.role !== "SUPER_ADMIN";
+
   return (
     <div className="max-w-xl space-y-5">
       <Link href="/admin/users" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-foreground">
         <ArrowLeft className="size-4" aria-hidden /> All users
       </Link>
       <div>
-        <h2 className="text-xl font-extrabold tracking-tight">{user.name}</h2>
+        <h2 className="text-xl font-extrabold tracking-tight">
+          {user.name}
+          {user.isVerifiedOwner && <VerifiedTick />}
+        </h2>
         <p className="text-sm text-muted">
           {ROLE_LABEL[user.role]} · {user._count.listings} ad{user._count.listings === 1 ? "" : "s"} · joined {formatDate(user.createdAt)}
           {user.lastLoginAt ? ` · last login ${formatDate(user.lastLoginAt)}` : ""}
@@ -47,7 +54,13 @@ export default async function AdminEditUserPage({ params }: Props) {
         </p>
       </div>
       {canEdit ? (
-        <ProfileForm user={user} adminUserId={user.id} />
+        <ProfileForm
+          user={user}
+          adminUserId={user.id}
+          actions={
+            canDelete && <DeleteUserButton userId={user.id} name={user.name} adCount={user._count.listings} afterHref="/super-admin/users" />
+          }
+        />
       ) : (
         <Alert kind="info">Only the super admin can change admin accounts.</Alert>
       )}

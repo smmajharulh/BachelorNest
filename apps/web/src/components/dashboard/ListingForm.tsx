@@ -24,6 +24,7 @@ import {
 import { api, ApiClientError } from "@/lib/api";
 import { compressImage } from "@/lib/compress-image";
 import { cn } from "@/lib/utils";
+import { useConfirm } from "@/components/common/ConfirmProvider";
 import { Alert, Button, Field, inputClass } from "@/components/ui/form";
 import { imageUrl } from "@/lib/image-url";
 
@@ -92,6 +93,7 @@ function initialState(l?: ListingDetailDTO): FormState {
 
 export function ListingForm({ areas, amenities, landmarks, initial, isAdmin = false }: Props) {
   const router = useRouter();
+  const confirm = useConfirm();
   /** The saved draft being worked on. Set after the first save too, so a retry never makes a second copy. */
   const [draftId, setDraftId] = useState(initial?.status === "DRAFT" ? initial.id : undefined);
   const isEdit = !!initial && !draftId;
@@ -125,7 +127,7 @@ export function ListingForm({ areas, amenities, landmarks, initial, isAdmin = fa
   }
 
   async function removeExisting(img: ListingImageDTO) {
-    if (!listingId || !window.confirm("Remove this photo?")) return;
+    if (!listingId || !(await confirm({ title: "Remove this photo?", action: "Remove", danger: true }))) return;
     await api(`/listings/${listingId}/images/${img.id}`, { method: "DELETE" });
     setExisting((prev) => prev.filter((x) => x.id !== img.id));
   }

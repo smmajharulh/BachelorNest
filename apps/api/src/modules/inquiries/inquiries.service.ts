@@ -50,7 +50,7 @@ export async function received(userId: string): Promise<InquiryDTO[]> {
     take: 200,
     include: {
       listing: { select: listingSelect },
-      sender: { select: { id: true, name: true, phone: true } },
+      sender: { select: { id: true, name: true, phone: true, isVerifiedOwner: true } },
     },
   });
   return rows.map((r) => ({
@@ -59,7 +59,12 @@ export async function received(userId: string): Promise<InquiryDTO[]> {
     status: r.status,
     createdAt: r.createdAt.toISOString(),
     listing: { id: r.listing.id, slug: r.listing.slug, title: r.listing.title, coverUrl: r.listing.images[0]?.url ?? null },
-    sender: { id: r.sender.id, name: r.sender.name, phone: r.phoneShared ? r.sender.phone : null },
+    sender: {
+      id: r.sender.id,
+      name: r.sender.name,
+      phone: r.phoneShared ? r.sender.phone : null,
+      isVerified: r.sender.isVerifiedOwner,
+    },
   }));
 }
 
@@ -69,7 +74,7 @@ export async function sent(userId: string): Promise<InquiryDTO[]> {
     where: { senderId: userId },
     orderBy: { createdAt: "desc" },
     take: 200,
-    include: { listing: { select: { ...listingSelect, owner: { select: { name: true } } } } },
+    include: { listing: { select: { ...listingSelect, owner: { select: { name: true, isVerifiedOwner: true } } } } },
   });
   return rows.map((r) => ({
     id: r.id,
@@ -77,7 +82,7 @@ export async function sent(userId: string): Promise<InquiryDTO[]> {
     status: r.status,
     createdAt: r.createdAt.toISOString(),
     listing: { id: r.listing.id, slug: r.listing.slug, title: r.listing.title, coverUrl: r.listing.images[0]?.url ?? null },
-    owner: { name: r.listing.owner.name },
+    owner: { name: r.listing.owner.name, isVerified: r.listing.owner.isVerifiedOwner },
   }));
 }
 
